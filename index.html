@@ -11,6 +11,8 @@ body{margin:0;color-scheme:dark;background:var(--deep);color:var(--ink);font:16p
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
+body.play #gl{cursor:none}
+body.play.mouse #pad{pointer-events:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style></head><body>
 <canvas id="gl" aria-label="羽毛球场"></canvas>
@@ -54,6 +56,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </div>
 
 <style>
+#pz{position:fixed;inset:0;display:grid;place-items:center;background:#070a12b3}
+#pz>div{width:min(300px,86vw);display:grid;gap:10px;text-align:center}
+#pz h2{margin:0 0 8px;font-size:40px;line-height:1.1;font-weight:900}
+#pz button{min-height:54px;border-radius:8px;background:#ffffff1f;font-weight:700;font-size:17px}
+#pz #go{background:var(--hot);color:#1c0500}
+#pz p{margin:4px 0 0;font-size:14px}
+</style>
+<div id="pz" role="dialog" aria-label="暂停" hidden><div><h2>暂停</h2><button id="go">继续</button><button id="mute2">静音</button><button id="quit">返回主界面</button><p>按 Esc 也可以继续</p></div></div>
+
+<style>
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(18px,5vw,60px);background:linear-gradient(90deg,#070a12e6,#070a1299 45%,#070a1200 80%);overflow:auto;touch-action:auto}
 #menu>div{width:min(460px,100%);margin:auto 0 0}
 h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:900;letter-spacing:.02em}
@@ -72,7 +84,7 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
   <div id="lv" role="group" aria-label="难度"><button data-l="0" aria-pressed="true">新手</button><button data-l="1" aria-pressed="false">球馆高手</button><button data-l="2" aria-pressed="false">职业</button></div>
   <div id="rn" class="seg" role="group" aria-label="跑位方式"><button data-r="1" aria-pressed="true">自己跑位</button><button data-r="0" aria-pressed="false">自动跑位</button></div>
   <div class="acts"><button id="play">开始比赛</button><button id="drill">只练杀球</button></div>
-  <ul><li>电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li>也可以用鼠标瞄准：左键杀球、右键放网、中键高球</li><li>手机：左手拖动摇杆跑位，出手时推向哪边就打哪边</li><li id="best"></li></ul>
+  <ul><li>电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li>鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li>手机：左手拖动摇杆跑位，出手时推向哪边就打哪边</li><li id="best"></li></ul>
 </div></div>
 
 <script src="three.min.js"></script>
@@ -112,25 +124,40 @@ function flat(p,tx,tz,sp){ // 固定球速求角度，用于杀球
 /* ---------- 声音：全部实时合成 ---------- */
 let ac,out,verb,crowd,muted=false;
 function sound(){ if(ac){ac.resume();return}
-  try{ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=muted?0:.8;out.connect(ac.destination);
+  try{ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=muted?0:.8;const cp=ac.createDynamicsCompressor();cp.threshold.value=-5;cp.knee.value=5;cp.ratio.value=5;cp.attack.value=.001;cp.release.value=.14;out.connect(cp);cp.connect(ac.destination);cracks=[0,1,2].map(crack);
     verb=ac.createConvolver();const n=ac.sampleRate*1.3,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3.5}verb.buffer=b;const w=ac.createGain();w.gain.value=.35;verb.connect(w);w.connect(out);
-    const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=.05;s.connect(f);f.connect(crowd);crowd.connect(out);s.start()}catch(e){ac=null}}
+    const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=.03;s.connect(f);f.connect(crowd);crowd.connect(out);s.start()}catch(e){ac=null}}
 function noise(sec,loop){const s=ac.createBufferSource(),n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=!!loop;return s}
 function burst(freq,len,vol,type='bandpass',q=.8){if(!ac)return;const s=noise(len),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f);f.connect(g);g.connect(out);g.connect(verb);s.start()}
 function tone(a,b,len,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(out);g.connect(verb);o.start();o.stop(t+len)}
+// 杀球声：羽毛球头撞上拍线的爆裂声 + 拍线共振 + 低频重量 + 场馆早期反射，预先合成几份轮流播放
+let cracks=[],crackN=0;
+function crack(){const sr=ac.sampleRate,n=sr*.42|0,b=ac.createBuffer(1,n,sr),d=b.getChannelData(0),dry=new Float32Array(n),TAU=Math.PI*2;
+  const f0=1180*rnd(.97,1.03),md=[[1,.5,.017],[1.48,.42,.012],[1.96,.34,.009],[2.53,.26,.007],[3.3,.2,.005],[4.4,.13,.004]].map(m=>[f0*m[0]*rnd(.985,1.015),m[1],m[2],rnd(0,TAU)]); // 25 磅左右拍线的基频约 1.2 kHz
+  let lp=0,hp=0,l2=0,ph=0,pc=0;const kl=1-Math.exp(-TAU*7500/sr),kh=1-Math.exp(-TAU*1500/sr);
+  for(let i=0;i<n;i++){const t=i/sr,w=Math.random()*2-1;lp+=(w-lp)*kl;hp+=(lp-hp)*kh;const nz=lp-hp,on=Math.min(1,i/(sr*.00025));
+    let s=w*2*Math.exp(-t/.0011)+nz*3.6*Math.exp(-t/.0055)+nz*.32*Math.exp(-t/.024);for(const m of md)s+=m[1]*Math.sin(TAU*m[0]*t+m[3])*Math.exp(-t/m[2]);
+    pc+=TAU*(520+420*Math.exp(-t/.006))/sr;s+=.7*Math.sin(pc)*Math.exp(-t/.011);ph+=TAU*(88+190*Math.exp(-t/.016))/sr;s+=.62*Math.sin(ph)*Math.exp(-t/.022)*Math.min(1,t/.0012);
+    dry[i]=Math.tanh(s*1.25*on)}
+  for(const[dl,g]of[[0,1],[.019,.2],[.031,.17],[.052,.13],[.079,.1],[.118,.07]]){const o=dl*sr|0;l2=0;const k=dl?1-Math.exp(-TAU*(3600-dl*16000)/sr):1;for(let i=0;i+o<n;i++){l2+=(dry[i]-l2)*k;d[i+o]+=l2*g}}
+  let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));for(let i=0;i<n;i++)d[i]*=.97/pk*Math.min(1,(n-i)/(sr*.05));return b}
+function smashSound(p,far){if(!ac)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),w=ac.createGain(),t=ac.currentTime;s.buffer=cracks[crackN++%cracks.length];
+  s.playbackRate.value=rnd(.97,1.03)*(p<.75?.86:1);f.type='lowpass';f.frequency.value=far?4200:p<.75?2300:p<.95?9000:18000;g.gain.value=(far?.6:1.9)*p;w.gain.value=far?.5:.32;s.connect(f);f.connect(g);g.connect(out);g.connect(w);w.connect(verb);s.start();
+  const c=crowd.gain;c.cancelScheduledValues(t);c.setTargetAtTime(.008,t,.012);c.setTargetAtTime(.03,t+.22,.2)} // 击球瞬间观众声让开
+function whoosh(sec){if(!ac)return;const s=noise(.3),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime,e=t+Math.max(.05,sec);f.type='bandpass';f.Q.value=1.1;f.frequency.setValueAtTime(420,t);f.frequency.exponentialRampToValueAtTime(2100,e);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.42,e);g.gain.exponentialRampToValueAtTime(.001,e+.07);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(e+.08)} // 挥拍破风
 function hitSound(kind,p,far){const v=far?.45:1;
-  if(kind==='smash'){burst(2600,.07,1.5*p*v,'highpass');burst(1300,.11,1.6*p*v);tone(420,70,.13,1.1*p*v)}
+  if(kind==='smash')smashSound(p,far);
   else if(kind==='net'){burst(2100,.035,.3*v);tone(700,480,.04,.12*v)}
   else{burst(1700,.06,.8*v);tone(330,120,.08,.5*v)}}
-function cheer(v){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+.12);g.exponentialRampToValueAtTime(.05,t+2.2)}
-function hush(){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(.008,t,.05);g.setTargetAtTime(.05,t+.8,.3)}
+function cheer(v){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+.12);g.exponentialRampToValueAtTime(.03,t+2.2)}
+function hush(){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(.008,t,.05);g.setTargetAtTime(.03,t+.8,.3)}
 
 /* ---------- 场景 ---------- */
 const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
 const sc=new THREE.Scene();sc.background=new THREE.Color(0x05070c);sc.fog=new THREE.Fog(0x05070c,16,46);
 const cam=new THREE.PerspectiveCamera(75,1,.03,90);sc.add(cam);cam.rotation.order='YXZ';
 sc.add(new THREE.HemisphereLight(0xe8f0ff,0x5f6f6a,.78));const sun=new THREE.DirectionalLight(0xffffff,.42);sun.position.set(3,12,5);sc.add(sun);
-const M=(c,o)=>new THREE.MeshLambertMaterial({color:c,...o}),B=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
+const M=(c,o)=>{o={...o};delete o.roughness;delete o.metalness;return new THREE.MeshLambertMaterial({color:c,...o})},B=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
 function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
 function add(g,m,x=0,y=0,z=0,p=sc){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -174,15 +201,92 @@ const glow=(s,o=1,c=0xffffff)=>{const p=new THREE.Sprite(new THREE.SpriteMateria
 
 /* ---------- 部件 ---------- */
 const UP=V(0,1,0),tmp=V(),tmp2=V(),q0=new THREE.Quaternion();
-function seg(r1,r2,m,p){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,1,12),m);o.frustumCulled=false;p.add(o);return o}
+const mat=o=>{o={...o};delete o.roughness;delete o.metalness;return new THREE.MeshLambertMaterial(o)};
+const gloss=(c,o)=>new THREE.MeshPhongMaterial({color:c,specular:0x999999,shininess:70});
+const cyl=(a,b,h,n=12)=>new THREE.CylinderGeometry(a,b,h,n),ball3=(r,n=16)=>new THREE.SphereGeometry(r,n,Math.ceil(n*.75));
+/* ---------- 建模工具 ---------- */
+const lathe=(p,n=16)=>new THREE.LatheGeometry(p.map(a=>new THREE.Vector2(a[1],a[0])),n);
+function smooth(p,k=5){const c=new THREE.CatmullRomCurve3(p.map(a=>V(a[1],a[0],0)),false,'catmullrom',.5);return c.getPoints((p.length-1)*k).map(v=>[v.y,Math.max(0,v.x)])}
+// 放样：每圈 [y, 半宽, 半厚, z 偏移, 方度]；正面 +z 对应贴图中央
+function loft(rings,n=24,k=3){const P=[],U=[],I=[],R=[];for(let i=0;i<rings.length-1;i++)for(let j=0;j<k;j++){const g=m=>{const a=rings[Math.max(0,i-1)][m]||0,b=rings[i][m]||0,c=rings[i+1][m]||0,d=rings[Math.min(rings.length-1,i+2)][m]||0,t=j/k;return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t)};R.push([0,1,2,3,4].map(g))}
+  R.push([0,1,2,3,4].map(m=>rings[rings.length-1][m]||0));
+  R.forEach((r,i)=>{for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,e=1-(r[4]||0)*.5,s=Math.sin(a),c=Math.cos(a);P.push(-Math.sign(s)*Math.abs(s)**e*Math.max(0,r[1]),r[0],-Math.sign(c)*Math.abs(c)**e*Math.max(0,r[2])+r[3]);U.push(j/n,i/(R.length-1))}});
+  for(let i=0;i<R.length-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;I.push(a,a+1,b,a+1,b+1,b)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
+  const N=g.attributes.normal;for(let i=0;i<R.length;i++){const a=i*(n+1),b=a+n,x=N.getX(a)+N.getX(b),y=N.getY(a)+N.getY(b),z=N.getZ(a)+N.getZ(b),l=Math.hypot(x,y,z)||1;for(const q of[a,b])N.setXYZ(q,x/l,y/l,z/l)}return g}
+// 肢体：单位长度，span 时沿长度拉伸
+function limb(p,...parts){const g=new THREE.Group();p.add(g);for(const[prof,m]of parts){const o=new THREE.Mesh(lathe(smooth(prof).map(a=>[a[0]-.5,a[1]]),18),m);o.castShadow=true;o.frustumCulled=false;g.add(o)}return g}
 function span(o,a,b){tmp.subVectors(b,a);const l=tmp.length()||.001;o.position.addVectors(a,b).multiplyScalar(.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,tmp.divideScalar(l))}
-const strT=tex(128,128,(g)=>{g.strokeStyle='#fff';g.lineWidth=1.6;for(let i=4;i<128;i+=9){g.beginPath();g.moveTo(i,0);g.lineTo(i,128);g.moveTo(0,i);g.lineTo(128,i);g.stroke()}});
-function racket(p,frame,shaft,grip){const g=new THREE.Group();p.add(g); // 原点在手，+y 指向拍头，拍面中心 .5
-  add(new THREE.CylinderGeometry(.014,.016,.17,10),M(grip),0,.0,0,g);add(new THREE.CylinderGeometry(.0045,.0045,.26,8),M(shaft),0,.21,0,g);
-  const h=add(new THREE.TorusGeometry(.105,.006,8,40),M(frame),0,.465,0,g);h.scale.y=1.25;
-  const s=add(new THREE.CircleGeometry(.103,32),new THREE.MeshBasicMaterial({map:strT,transparent:true,opacity:.5,side:2,depthWrite:false}),0,.465,0,g);s.scale.y=1.25;return g}
+function feather(g,x,y,s,c){g.save();g.translate(x,y);g.rotate(.5);g.scale(s,s);g.fillStyle=c;g.beginPath();g.moveTo(0,.5);g.bezierCurveTo(-.34,.2,-.3,-.3,.04,-.55);g.bezierCurveTo(.3,-.25,.28,.2,0,.5);g.fill();g.globalCompositeOperation='destination-out';g.lineWidth=.035;g.beginPath();g.moveTo(0,.45);g.quadraticCurveTo(.04,0,.03,-.4);g.stroke();g.globalCompositeOperation='source-over';g.strokeStyle=c;g.lineWidth=.05;g.beginPath();g.moveTo(0,.48);g.lineTo(-.03,.72);g.stroke();g.restore()}
+const ovalPts=(w,h,n=64)=>[...Array(n)].map((_,i)=>{const a=i/n*Math.PI*2,s=Math.sin(a),c=Math.cos(a);return[Math.sign(c)*Math.abs(c)**.88*w,Math.sign(s)*Math.abs(s)**.88*h*(s<0?1.04:1)]});
+const strT=tex(512,512,(g)=>{for(const[c,w,o]of[['#0008',5,1.6],['#fff',2.6,0]]){g.strokeStyle=c;g.lineWidth=w;for(let i=8;i<512;i+=23){g.beginPath();g.moveTo(i+o,0);g.lineTo(i+o,512);g.moveTo(0,i+o);g.lineTo(512,i+o);g.stroke()}}});
+const gripT=c=>tex(64,128,(g)=>{g.fillStyle=c;g.fillRect(0,0,64,128);for(let y=-32;y<128;y+=16){g.strokeStyle='#0007';g.lineWidth=3;g.beginPath();g.moveTo(0,y+16);g.lineTo(64,y);g.stroke();g.strokeStyle='#fff4';g.lineWidth=1.5;g.beginPath();g.moveTo(0,y+19);g.lineTo(64,y+3);g.stroke()}});
+function racket(p,L){const g=new THREE.Group();p.add(g); // 原点在手，+y 指向拍头，拍面中心 HEAD
+  const fr=gloss(L.frame),ac=gloss(L.accent),sh=gloss(L.shaft,{metalness:.5});
+  const gm=mat({map:gripT(L.grip),roughness:.85});add(lathe([[-.105,0],[-.105,.0175],[-.098,.0185],[-.088,.0155],[.07,.0132],[.076,.0125],[.085,.0095],[.11,.0052]],18),gm,0,0,0,g);
+  add(cyl(.0141,.0141,.012,18),ac,0,.068,0,g);add(cyl(.0036,.0042,.24,10),sh,0,.215,0,g);add(cyl(.0043,.0045,.045,10),ac,0,.15,0,g);
+  add(lathe([[.3,.004],[.318,.0052],[.332,.0085],[.34,.0065]],12),fr,0,0,0,g).scale.z=.75;
+  const curve=(w,h,a,b,cl)=>{const q=ovalPts(w,h,96).slice(a,b);return new THREE.CatmullRomCurve3(q.map(v=>V(v[0],v[1]+.465,0)),cl)};
+  const tube=(c,r,m,cl,n)=>{const o=add(new THREE.TubeGeometry(c,n,r,8,cl),m,0,0,0,g);return o};
+  tube(curve(.104,.13,0,96,true),.0052,fr,true,110);tube(curve(.1042,.1302,14,35,false),.0058,ac,false,30);tube(curve(.1042,.1302,60,68,false),.0058,ac,false,12);tube(curve(.1042,.1302,76,84,false),.0058,ac,false,12);
+  const s=new THREE.Shape(ovalPts(.1025,.1285).map(a=>new THREE.Vector2(...a))),sg=new THREE.ShapeGeometry(s),uv=sg.attributes.uv,ps=sg.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,ps.getX(i)/.22+.5,ps.getY(i)/.27+.5);
+  add(sg,new THREE.MeshBasicMaterial({map:strT,color:L.string,transparent:true,opacity:.62,side:2,depthWrite:false}),0,.465,0,g);
+  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});return g}
 const HEAD=.465;
 function poseRacket(r,hand,head,face){tmp.subVectors(head,hand).normalize();const y=tmp.clone(),z=(face||V(0,0,1)).clone().addScaledVector(y,-(face||V(0,0,1)).dot(y)).normalize(),x=V().crossVectors(y,z);r.position.copy(hand);r.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))}
+function gripHand(r,skin,k=1){const g=new THREE.Group();r.add(g);const palm=add(loft([[-.052,.012,.01],[-.04,.024,.02],[0,.029,.022],[.036,.027,.019],[.052,.012,.009]],16),skin,.012,-.004,-.018,g);palm.rotation.z=.1;
+  for(let i=0;i<4;i++){const y=-.034+i*.0215,t=new THREE.TorusGeometry(.0245,.0098-(i===0?.0015:0),8,16,4.3);const f=add(t,skin,0,y,0,g);f.rotation.set(Math.PI/2,.12,-2.5+i*.1);const e=add(ball3(.0098,10),skin,0,0,0,f);e.position.set(Math.cos(4.3)*.0245,Math.sin(4.3)*.0245,0);const n=add(ball3(.0112,10),skin,0,0,0,f);n.position.set(.0248,0,0)}
+  const th=add(cyl(.0095,.0125,.056,10),skin,-.021,.046,.008,g);th.rotation.set(.2,0,.12);add(ball3(.0098,10),skin,-.0243,.073,.0135,g);g.scale.setScalar(k);g.traverse(o=>o.castShadow=true);return g}
+
+/* ---------- 人物 ---------- */
+const LOOK={name:'小满',skin:0xe2ab84,hair:0x3a2417,style:0,a:'#f2742b',b:'#fff3e2',c:'#7a2c0c',short:0x243047,shoe:0xf4f4f0,sole:0xf2742b,sock:0xffffff,band:0,bulk:.95,rk:{frame:0xe8442c,accent:0xf6f1e4,shaft:0x2a2e36,grip:'#f2f2ee',string:0xffffff}};
+const shirtT=L=>tex(1024,512,(g,w,h)=>{g.fillStyle=L.a;g.fillRect(0,0,w,h);const f=w/2; // 正面在中央，背面在两端
+  if(L.style===0){g.fillStyle=L.b;g.fillRect(0,h*.36,w,26);g.fillStyle=L.c;g.fillRect(0,h*.36+34,w,8)}
+  else if(L.style===1){for(let i=0;i<9;i++){g.fillStyle=i%2?L.b:L.c;g.globalAlpha=.9-i*.09;g.beginPath();g.moveTo(f-260,h-i*34);g.lineTo(f+260,h-150-i*34);g.lineTo(f+260,h-134-i*34);g.lineTo(f-260,h+16-i*34);g.fill()}g.globalAlpha=1}
+  else{const r=g.createLinearGradient(0,0,0,h);r.addColorStop(.25,'#0000');r.addColorStop(1,L.c);g.fillStyle=r;g.fillRect(0,0,w,h);g.strokeStyle=L.b;g.lineWidth=5;for(const s of[-1,1])for(let i=0;i<3;i++){g.beginPath();g.moveTo(f+s*(40+i*18),h);g.quadraticCurveTo(f+s*(60+i*18),h*.45,f+s*(190+i*12),h*.1);g.globalAlpha=1-i*.3;g.stroke()}g.globalAlpha=1}
+  g.fillStyle=L.b;for(const x of[w*.25,w*.75]){g.globalAlpha=.85;g.fillRect(x-7,0,14,h);g.globalAlpha=1}
+  feather(g,f+72,h*.27,46,L.style===0?'#fff':L.b);g.textAlign='center';g.fillStyle=L.style===0?'#fff':L.b;g.font='900 54px '+FONT;g.fillText('落羽',f,h*(L.style===0?.33:.5)+(L.style===0?0:4));
+  g.font='900 60px '+FONT;for(const x of[0,w])g.fillText(L.name,x,h*.3);
+  for(let i=0;i<60;i++){g.strokeStyle=i%2?'#0000000c':'#ffffff0c';g.lineWidth=rnd(4,16);const x=rnd(0,w);g.beginPath();g.moveTo(x,rnd(0,h));g.quadraticCurveTo(x+rnd(-60,60),h*.6,x+rnd(-90,90),h);g.stroke()}});
+const faceT=L=>tex(1024,1024,(g,w,h)=>{const s='#'+new THREE.Color(L.skin).getHexString(),f=w/2;g.fillStyle=s;g.fillRect(0,0,w,h); // v 向上：y=(1-v)*h
+  const soft=(x,y,rx,ry,c)=>{g.save();g.translate(x,y);g.scale(rx,ry);const r=g.createRadialGradient(0,0,0,0,0,1);r.addColorStop(0,c);r.addColorStop(1,c.slice(0,7)+'00');g.fillStyle=r;g.fillRect(-1,-1,2,2);g.restore()};
+  for(const k of[-1,1]){soft(f+k*105,h*.6,62,60,'#c2563a44');soft(f+k*66,h*.478,58,34,'#5a2c1a66');
+    g.strokeStyle='#'+new THREE.Color(L.hair).getHexString();g.lineCap='round';g.lineWidth=15;g.beginPath();g.moveTo(f+k*32,h*.437);g.quadraticCurveTo(f+k*75,h*.412,f+k*112,h*.44);g.stroke()}
+  soft(f,h*.66,46,16,'#6a2c1a55');soft(f,h*.79,60,20,'#6a2c1a44');
+  g.fillStyle='#a8513f';g.beginPath();g.moveTo(f-46,h*.722);g.quadraticCurveTo(f-14,h*.703,f,h*.712);g.quadraticCurveTo(f+14,h*.703,f+46,h*.722);g.quadraticCurveTo(f,h*.757,f-46,h*.722);g.fill();
+  g.strokeStyle='#5c211a';g.lineWidth=4;g.beginPath();g.moveTo(f-50,h*.72);g.quadraticCurveTo(f,h*.731,f+50,h*.72);g.stroke();
+  if(L.style===2){soft(f,h*.8,130,70,'#2a1a1833');soft(f,h*.69,60,14,'#2a1a1833')}});
+function headMesh(p,L,skin){const g=new THREE.Group();p.add(g);const fm=mat({map:faceT(L),roughness:.55});
+  add(loft([[-.116,.004,.004,.04],[-.113,.031,.03,.04],[-.098,.053,.054,.027],[-.068,.068,.076,.013],[-.028,.0755,.088,.004],[.02,.079,.094,-.002],[.056,.077,.094,-.006],[.088,.064,.079,-.008],[.108,.038,.047,-.008],[.116,.003,.003,-.008]],32),fm,0,0,0,g);
+  const nose=add(loft([[-.026,.003,.003,-.002],[-.021,.0155,.012,.001],[-.012,.0145,.014,.002],[.01,.0085,.01,-.003],[.034,.006,.004,-.008]],14),skin,0,-.016,.088,g);
+  const wh=M(0xf4f0ea,{roughness:.2}),ir=M(0x21130c,{roughness:.1}),hm=M(L.hair,{roughness:.5,side:2});
+  for(const k of[-1,1]){const e=add(ball3(.0135,16),wh,k*.029,.011,.0745,g);e.scale.set(1.18,.6,.84);const i=add(ball3(.0076,12),ir,k*.029,.0112,.0828,g);i.scale.z=.5;const l=add(ball3(.0145,16),skin,k*.029,.0176,.0736,g);l.scale.set(1.2,.5,.9);
+    const ear=add(ball3(.024,12),skin,k*.08,-.004,-.006,g);ear.scale.set(.35,1.15,.7);ear.rotation.z=-k*.15}
+  // 头发：贴着头皮的椭球，发际线以下收进头里
+  const hg=new THREE.SphereGeometry(1,72,44),P=hg.attributes.position,st=L.style;for(let i=0;i<P.count;i++){let x=P.getX(i),y=P.getY(i),z=P.getZ(i);const a=Math.atan2(x,z),fr=Math.cos(a),line=st===0?(fr>0?.16+.22*fr+Math.sin(a*27)*.05*fr:.2+fr*.75):(fr>0?.18+.36*fr:.2+fr*.72)+(st===2&&fr<.3?-.02:0);
+    const n=Math.sin(a*11+y*5)*.5+Math.sin(a*23+y*9)*.3+Math.sin(y*17+a*5)*.3;let r=y>line?1+n*(st===1?.055:.03)+(st===0?.06+Math.max(0,fr)*.06:st===1?.03+y*.05:.02+Math.max(0,y)*.05):.84;if(y>line&&y<line+.12)r-=(1-(y-line)/.12)*.04;P.setXYZ(i,x*.0875*r,y*.128*r+.002,z*.105*r-.007)}hg.computeVertexNormals();add(hg,hm,0,0,0,g);
+  if(st===2){const b=add(ball3(.031,14),hm,0,.1,-.092,g);b.scale.set(1,1,.9);const t=add(new THREE.TorusGeometry(.021,.006,8,16),M(0xe2b654,{metalness:.8,roughness:.3}),0,.088,-.077,g);t.rotation.x=1}
+  if(L.band){const h=add(loft([[.036,.0835,.101,-.004],[.05,.0855,.103,-.005],[.064,.0835,.1005,-.006]],32),M(L.band,{side:2,roughness:.9}),0,0,0,g)}
+  g.scale.setScalar(1.06);g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+function human(p,L){const g=new THREE.Group();p.add(g);const k=L.bulk||1,skin=M(L.skin,{roughness:.55,emissive:0x1c0a04}),kit=mat({map:shirtT(L),roughness:.8}),sl=M(L.a,{side:2,roughness:.8}),tr=M(L.b,{side:2,roughness:.75}),sh=M(L.short,{side:2,roughness:.82}),so=M(L.sock,{roughness:.95}),shoe=M(L.shoe,{roughness:.45}),sole=M(L.sole,{roughness:.6}),b={g,skin,L};
+  const mesh=(ge,m,q=g)=>{const o=add(ge,m,0,0,0,q);o.castShadow=true;o.frustumCulled=false;return o};
+  b.torso=new THREE.Group();g.add(b.torso); // 原点在胯，+y 到颈根 .52
+  mesh(loft([[-.085,.158*k,.118*k],[-.08,.168*k,.129*k],[.02,.158*k,.118*k],[.13,.15*k,.106*k],[.26,.17*k,.114*k,.006],[.355,.184*k,.114*k,.004,.12],[.42,.186*k,.096*k,-.004,.1],[.462,.158*k,.082*k,-.008],[.492,.1,.068,-.005],[.515,.057,.056,0]],32),kit,b.torso);
+  const co=mesh(new THREE.TorusGeometry(.0555,.0085,8,24),tr,b.torso);co.position.y=.513;co.rotation.x=Math.PI/2+.12;
+  b.hip=mesh(loft([[-.17,.07,.07],[-.15,.128*k,.1*k],[-.09,.153*k,.112*k],[-.02,.148*k,.108*k],[.03,.13*k,.09*k]],28),sh);
+  b.neck=limb(g,[[[0,.06],[.3,.0515],[.7,.05],[1,.054]],skin]);b.head=headMesh(g,L,skin);
+  b.legs=[0,1].map(()=>{const f=new THREE.Group();g.add(f);const up=mesh(loft([[-.115,.018,.022,.012],[-.1,.037,.036,.01],[-.05,.041,.045,0],[.0,.04,.05,-.006],[.05,.044,.036,.008],[.1,.047,.028,.014],[.145,.038,.021,.018],[.165,.012,.01,.022]],20),shoe,f);up.geometry.rotateX(Math.PI/2);
+      const s=mesh(loft([[-.12,.024,.011],[-.105,.041,.013],[-.03,.039,.013],[.05,.049,.013],[.12,.05,.013],[.16,.034,.011],[.176,.01,.008]],20),sole,f);s.geometry.rotateX(Math.PI/2);s.position.y=-.032;for(const x of[-1,1]){const t=mesh(box(.004,.014,.06),sole,f);t.position.set(x*.0425,.0,.01);t.rotation.x=.5}
+      const c=mesh(cyl(.036,.041,.05,16),so,f);c.position.set(0,.045,-.045);
+      return{a:limb(g,[[[0,.08*k],[.25,.083*k],[.6,.072*k],[.85,.056*k],[1,.052*k]],skin],[[[0,.09*k],[.2,.096*k],[.45,.097*k],[.66,.097*k],[.67,.09*k]],sh],[[[.6,.1*k],[.64,.1005*k],[.675,.1005*k]],tr]),
+        b:limb(g,[[[0,.05*k],[.12,.05*k],[.3,.058*k],[.5,.047*k],[.75,.034],[1,.032]],skin],[[[.6,.046],[.62,.0455],[.8,.0385],[1,.037]],so]),f,k:mesh(ball3(.0535*k,14),skin)}});
+  b.arms=[0,1].map(()=>({s:mesh(ball3(.0605*k,16),sl),a:limb(g,[[[0,.052*k],[.3,.05*k],[.6,.043*k],[1,.036*k]],skin],[[[0,.0605*k],[.25,.0615*k],[.52,.061*k],[.56,.062*k],[.565,.052*k]],sl],[[[.49,.064*k],[.53,.0645*k],[.57,.0645*k]],tr]),e:mesh(ball3(.0365*k,12),skin),b:limb(g,[[[0,.036*k],[.2,.041*k],[.5,.035*k],[.85,.025],[1,.026]],skin])}));
+  const lh=new THREE.Group();g.add(lh);b.lh=lh;openHand(lh,skin,.92);b.wrist=limb(g,[[[0,.031],[.1,.034],[.9,.034],[1,.031]],tr]);return b}
+function openHand(p,skin,k=1,curl=.35){const g=new THREE.Group();p.add(g);g.scale.setScalar(k); // +y 指尖，掌心 -z
+  const fg=(r,l)=>lathe(smooth([[0,r*.98],[l*.45,r],[l*.8,r*.9],[l*.95,r*.6],[l,.0005]],4),10);
+  add(loft([[-.045,.024,.018],[-.02,.031,.0175],[.015,.04,.0155],[.035,.0405,.0135],[.046,.034,.009]],20),skin,0,0,0,g);
+  [[-.03,.036,-.14,.86],[-.0105,.042,-.04,1],[.01,.041,.05,.95],[.029,.033,.16,.76]].forEach(([x,y,r,s])=>{const a=new THREE.Group();a.position.set(x,y,0);a.rotation.set(-curl*.5,0,-r);g.add(a);add(fg(.0095,.046*s),skin,0,0,0,a);add(ball3(.0092,10),skin,0,.036*s,0,a);const b=new THREE.Group();b.position.y=.036*s;b.rotation.x=-curl;a.add(b);add(fg(.0088,.042*s),skin,0,0,0,b)});
+  const t=new THREE.Group();t.position.set(-.03,-.016,-.004);t.rotation.set(-.35,0,.78);g.add(t);add(fg(.0125,.05),skin,0,0,0,t);const u=new THREE.Group();u.position.y=.038;u.rotation.set(-.1,0,-.3);t.add(u);add(fg(.0108,.04),skin,0,0,0,u);g.traverse(o=>o.castShadow=true);return g}
 const blobT=tex(64,64,(g)=>{const r=g.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'#000c');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64)});
 const blob=s=>{const b=add(new THREE.PlaneGeometry(s,s),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false}),0,.012,0);b.rotation.x=-Math.PI/2;return b};
 
@@ -208,42 +312,107 @@ const puff=(p,n)=>{for(const b of bits.slice(0,n)){b.position.copy(p);b.v.set(rn
 const mark=add(new THREE.RingGeometry(.2,.27,32),B(0xffd166,{transparent:true,opacity:.75,depthWrite:false}),0,.02,-4.4);mark.rotation.x=-Math.PI/2;
 
 const goal=add(new THREE.RingGeometry(.34,.42,36),B(0x5fe3ff,{transparent:true,opacity:.8,depthWrite:false}));goal.rotation.x=-Math.PI/2; // 该站的位置
+const zone=add(new THREE.PlaneGeometry(2.59,4.72),B(0xffd166,{transparent:true,opacity:.2,depthWrite:false}),0,.015,0);zone.rotation.x=-Math.PI/2; // 发球要落进的区域
 
-// 对手
-const op={x:0,z:-3.4,vx:0,vz:0,sw:9,c:V(0,1.2,-3),ph:0,g:new THREE.Group()};sc.add(op.g);
-{const skin=M(0xd9a27e),shirt=M(0xf07a2a,{emissive:0x3a1800}),pant=M(0x1b2136),shoe=M(0xf5f5f5),g=op.g;
- Object.assign(op,{torso:seg(.15,.2,shirt,g),hip:seg(.13,.135,pant,g),neck:seg(.05,.05,skin,g),head:add(new THREE.SphereGeometry(.115,18,14),skin,0,0,0,g),hair:add(new THREE.SphereGeometry(.123,18,12,0,7,0,1.5),M(0x15110f),0,0,0,g),
-  legs:[0,1].map(()=>({a:seg(.075,.105,pant,g),b:seg(.047,.07,skin,g),f:add(box(.1,.08,.26),shoe,0,0,0,g),k:add(new THREE.SphereGeometry(.062,10,8),skin,0,0,0,g)})),
-  arms:[0,1].map(()=>({s:add(new THREE.SphereGeometry(.075,10,8),shirt,0,0,0,g),a:seg(.052,.075,shirt,g),b:seg(.034,.048,skin,g),h:add(new THREE.SphereGeometry(.04,10,8),skin,0,0,0,g)})),
-  r:racket(g,0xe34b2f,0x222831,0xffffff),sh:blob(1.1)})}
-function joint(a,b,l1,l2,bend){const d=V().subVectors(b,a);let l=d.length();if(l>l1+l2-.01){d.multiplyScalar((l1+l2-.01)/l);b.copy(a).add(d);l=l1+l2-.01}const h=Math.sqrt(Math.max(0,l1*l1-(l/2)**2));return a.clone().addScaledVector(d,.5).addScaledVector(bend,h)}
-function poseOp(dt){const sp=Math.hypot(op.vx,op.vz);op.ph+=sp*dt*3.6;op.sw+=dt;
-  const plan=ball.by==='me'&&op.plan,tl=plan?plan.t-ball.t:9;let w=0; // 1 = 正在击球位
-  if(tl<.28)w=clamp(1-tl/.28,0,1);if(op.sw<.3)w=1-op.sw/.3;w=w*w*(3-2*w);
-  const lo=op.c.y<1.3,cr=(phase==='rally'?.1:.03)+(lo?.22*w:0),jump=!lo&&op.c.y>2.3?.22*w:0,x=op.x,z=op.z;
-  const hip=V(x,.9-cr+jump,z),lx=clamp((op.c.x-x)*.35*w,-.3,.3),ch=V(x+lx,hip.y+.5-(lo?.08*w:0),z+.08+cr*.5+(lo?.12*w:0));
-  span(op.hip,V(x,hip.y-.12,z),V(x,hip.y+.08,z));span(op.torso,V(x,hip.y+.05,z),ch);
-  const hd=V(ch.x,ch.y+.23,ch.z+.03);span(op.neck,ch,hd);op.head.position.copy(hd);op.hair.position.copy(hd).add(V(0,.015,-.012));op.hair.rotation.x=-.25;
-  op.legs.forEach((g,i)=>{const s=i?1:-1,k=Math.min(1,sp/2.5),p=op.ph+i*Math.PI;const a=V(x+s*.1,hip.y-.08,z);
-    const reach=lo&&Math.sign(op.c.x-x)===s?w*.35:0;const f=V(x+s*(.24+reach)+Math.cos(p)*.22*k*Math.sign(op.vx||1),.06+Math.max(0,Math.sin(p))*.16*k+jump,z+(i?-.05:.1)+Math.cos(p)*.22*k*Math.sign(op.vz||1)+reach*.5);
-    const n=joint(a,f,.44,.44,V(s*.3,0,.95));span(g.a,a,n);span(g.b,n,f);g.k.position.copy(n);g.f.position.copy(f).add(V(0,-.02,.05))});
-  op.arms.forEach((g,i)=>{const s=i?1:-1,a=V(ch.x+s*.2,ch.y-.05,ch.z);let h;
-    if(i===0){const rest=V(ch.x-.3,ch.y-.22,ch.z+.4),rh=V(ch.x-.12,ch.y+.12,ch.z+.72);
-      const to=V().subVectors(op.c,a);const d=to.length();to.normalize();const hh=a.clone().addScaledVector(to,Math.min(.56,Math.max(.2,d-HEAD))),hr=hh.clone().addScaledVector(to,HEAD);
-      h=rest.lerp(hh,w);const head=rh.lerp(hr,w);if(op.sw<.3&&op.sw>0){head.y-=op.sw*1.2;head.x+=op.sw}
-      const n=joint(a,h,.29,.28,V(-.4,-.8,-.3));span(g.a,a,n);span(g.b,n,h);poseRacket(op.r,h,head)}
-    else{h=V(ch.x+.42,ch.y+mix(-.12,.12,w),ch.z+.22);const n=joint(a,h,.29,.28,V(.3,-.9,-.2));span(g.a,a,n);span(g.b,n,h)}
-    g.s.position.copy(a);g.h.position.copy(h)});
-  op.sh.position.set(x,.013,z)}
+const YA=UP,qa=new THREE.Quaternion();
+/* ---------- 对手的动作 ----------
+   脚步：每只脚踩实后不滑动，离身体太远才迈下一步；上肢：按“离击球还有多久”在关键姿势之间过渡。
+   act.type：net 上网弓步，smash 跳杀，over 高球/吊球，def 接杀，mid 平抽，serve 发球 */
+const op={x:0,z:-3.4,vx:0,vz:0,sw:9,c:V(0,1.2,-3),g:new THREE.Group(),sh:blob(1),act:null,hy:0,ty:0,le:.2,ro:0,h:.85,hop:9,air:0,
+  hand:V(-.1,-.2,.33),dir:V(.3,.6,.6).normalize(),pole:V(-.5,-.8,0),lh:V(.15,-.2,.3),
+  ft:[0,1].map(i=>({x:i?.3:-.3,z:-3.4,y:0,yaw:0,pit:0,k:1,d:.18,fx:0,fz:0,tx:0,tz:0,up:.09}))};sc.add(op.g);
+Object.assign(op,{b:human(op.g,LOOK)});op.r=racket(op.b.g,LOOK.rk);gripHand(op.r,op.b.skin,.95);
+const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+function ik(a,b,l1,l2,pole){const d=V().subVectors(b,a);let l=d.length()||.001;const m=l1+l2-.004;if(l>m){b.copy(a).addScaledVector(d,m/l);l=m}d.normalize();const p=pole.clone().addScaledVector(d,-pole.dot(d));if(p.lengthSq()<1e-6)p.set(0,0,1);p.normalize();const u=(l1*l1-l2*l2+l*l)/(2*l);return a.clone().addScaledVector(d,u).addScaledVector(p,Math.sqrt(Math.max(0,l1*l1-u*u)))}
+function setAct(c,t,r,ok){ // 根据来球位置决定用哪种步法和击球
+  const dx=c.x-op.x,dz=c.z-op.z,D=Math.hypot(dx,dz)||1,hard=ball.kind==='smash';let type,sx=op.x,sz=op.z,bh=false,mal=false,ux=dx/D,uz=dz/D;
+  if(c.y>1.95){type=r<LV[lv].smash&&c.y>2.2&&ok&&!drill?'smash':'over';mal=dx>.45||(type==='smash'&&c.z<-4.4&&dx>-.5); // 后场头顶区用马来步
+    sx=c.x+(mal?.1:.27);sz=c.z-.3}
+  else if(c.z>-3.1&&!hard&&dz>.2){type='net';bh=dx>.22;uz=Math.max(uz,.35);const q=Math.hypot(ux,uz);ux/=q;uz/=q;sx=c.x-ux*.98+(bh?-.08:.1);sz=Math.min(-.75,c.z-uz*.98)}
+  else{type=c.y<1.35||hard?'def':'mid';bh=dx>.05;const w=bh?-.62:.66;if(Math.abs(dx+w)>.18)sx=c.x+w;sz=Math.min(-.75,c.z-.5)}
+  op.act={type,c:c.clone(),t,bh,mal,ux,uz,sx,sz,J:type==='smash'?Math.max(.36,c.y-2.25):type==='over'?Math.max(.05,c.y-2.27):0,tau:-9,lunge:false,land:false}}
+// 关键姿势：[时间, 手(右,上,前), 拍头方向, 肘朝向, 躯干转角, 前倾, 侧倾, 另一只手]；时间 0 = 击球
+const READY=[0,[-.06,-.17,.34],[-.35,.62,.62],[.45,-.9,-.1],-.1,.3,0,[.1,-.17,.33]];
+const KEYS={
+ over:[[-.5,[.2,.12,-.02],[-.15,.95,.15],[.75,-.55,-.35],-1.05,-.06,.1,[.08,.42,.3]],[-.2,[.16,.2,-.14],[-.25,.93,-.2],[.95,.12,-.3],-.95,-.16,.14,[.1,.46,.24]],[-.075,[.08,.24,-.15],[.25,-.85,-.45],[.7,.6,.35],-.3,-.06,.1,[.1,.12,.3]],[0,0,[-.05,.96,.24],[.8,.2,.1],.18,.08,.12,[-.02,-.26,.2]],[.09,[-.08,.12,.52],[-.2,-.25,.95],[.7,.3,-.1],.42,.26,.06,[-.04,-.3,.12]],[.24,[-.36,-.28,.36],[-.55,-.75,.3],[.6,.2,.5],.55,.34,0,[.12,-.3,.02]],[.52]],
+ net:[[-.34,[.02,-.08,.4],[-.1,.5,.85],[.4,-.9,0],0,.2,0,[.16,-.1,.2]],[-.1,[.04,-.04,.47],[0,.25,.97],[.4,-.9,0],0,.24,0,[.36,-.04,-.32]],[0,0,[0,.1,1],[.3,-.95,0],0,.26,0,[.42,0,-.36]],[.12,[.0,.04,.5],[0,.42,.9],[.3,-.95,0],0,.24,0,[.4,-.04,-.33]],[.42]],
+ def:[[-.2,[.0,-.22,.4],[-.3,.1,.95],[.5,-.85,0],0,.4,0,[.2,-.16,.26]],[-.06,[.06,-.26,.33],[.35,-.1,.9],[.6,-.8,-.1],-.12,.42,0,[.22,-.14,.24]],[0,0,[.3,-.15,.95],[.6,-.8,0],0,.42,0,[.24,-.14,.2]],[.14,[-.02,.0,.5],[-.1,.55,.8],[.5,-.85,0],.1,.32,0,[.22,-.16,.2]],[.38]],
+ mid:[[-.24,[.22,.02,.02],[.2,.85,-.2],[.8,-.5,-.4],-.6,.16,0,[.12,-.02,.32]],[-.07,[.24,.0,-.04],[.55,.2,-.75],[.8,-.4,0],-.45,.16,0,[.16,-.05,.28]],[0,0,[.55,.35,.75],[.7,-.6,0],.05,.2,0,[.22,-.12,.12]],[.12,[-.16,.06,.46],[-.65,.4,.6],[.6,-.5,0],.42,.22,0,[.24,-.18,.02]],[.4]],
+ serve:[[-.6,[.2,-.36,-.06],[.35,-.5,-.65],[.5,-.2,-.8],-.45,.1,0,0],[-.14,[.24,-.38,-.14],[.3,-.65,-.6],[.5,-.2,-.8],-.5,.12,0,0],[0,0,[.2,-.72,.62],[.6,-.4,-.6],-.05,.14,0,[.14,-.2,.3]],[.16,[-.12,.1,.46],[-.4,.75,.5],[.7,-.4,0],.3,.06,0,[.16,-.26,.12]],[.5]]};
+KEYS.smash=KEYS.over;
+const v3=(a,s)=>V(-a[0]*s,a[1],a[2]); // 他的右手边是 -x
+function pose(type,t,bh){const K=KEYS[type],n=K.length,rd={h:v3(READY[1],1),d:v3(READY[2],1),p:v3(READY[3],1),y:READY[4],l:READY[5],r:READY[6],o:v3(READY[7],-1),hit:0};if(t<K[0][0]-.25||t>K[n-1][0])return rd;
+  const get=k=>{if(k.length===1)return rd;const s=bh?-1:1,q={h:k[1]?v3(k[1],1):null,d:v3(k[2],s),p:v3(k[3],1),y:k[4]*s,l:k[5],r:k[6],o:k[7]?v3(k[7],-1):null,hit:k[1]?0:1};if(bh){if(q.h)q.h.x+=.3+(k[0]<0?.1:0);q.p.set(-.55,-.25,.6);q.y+=.4*(k[0]<.1?1:.4)}return q};
+  let i=0;while(i<n&&K[i][0]<t)i++;const b=get(K[Math.min(i,n-1)]),a=i?get(K[i-1]):rd,ta=i?K[i-1][0]:K[0][0]-.25,u=clamp((t-ta)/(K[Math.min(i,n-1)][0]-ta||1),0,1),e=a.hit?1-(1-u)**1.6:b.hit?u**1.5:u*u*(3-2*u);
+  const L=(p,q)=>p&&q?p.clone().lerp(q,e):(p||q);return{h:a.h&&b.h?L(a.h,b.h):null,ha:a.h,hb:b.h,e,d:L(a.d,b.d).normalize(),p:L(a.p,b.p),y:mix(a.y,b.y,e),l:mix(a.l,b.l,e),r:mix(a.r,b.r,e),o:a.o&&b.o?L(a.o,b.o):null,oa:a.o,ob:b.o}}
+function swing(f,x,z,d,up=.09){f.k=0;f.d=d;f.fx=f.x;f.fz=f.z;f.tx=x;f.tz=z;f.up=up}
+function poseOp(dt){if(dt<=0)dt=1e-5;op.sw+=dt;op.hop+=dt;const b=op.b,A=op.act,sp=Math.hypot(op.vx,op.vz),live=phase==='rally';
+  // 这一拍的时间轴
+  let tau=9;if(A){if(A.type==='serve')tau=phase==='serveOp'?Math.min(-.02,-wait-.0):op.sw;else if(ball.by==='me'&&op.plan&&op.plan.t===A.t)tau=ball.t-A.t;else tau=op.sw<1?op.sw:9;if(tau>.7)op.act=null}
+  if(phase==='serveOp'&&A&&A.type==='serve')A.c.set(op.x-.15,1.05,op.z+.55);else if(phase==='serveOp')op.act={type:'serve',c:V(op.x-.15,1.05,op.z+.55),t:0,J:0,ux:0,uz:1};
+  const T=A&&A.type,on=A&&tau>-1.2&&tau<.6;
+  // 分腿垫步：对方击球的瞬间落地
+  if(live&&ball.by==='op'&&me.plan&&op.sw>.45){const l=me.plan.t-ball.t;if(l<.2&&l>.05&&op.hop>.6)op.hop=0}
+  const hopY=op.hop<.22?Math.sin(op.hop/.22*Math.PI)*.075:0;
+  // 腾空
+  const air=A&&A.J>0?Math.sqrt(2*A.J/9.8):0,up=air?clamp((tau+air)/(2*air),0,1):0,fly=air>0&&up>0&&up<1,jy=fly?A.J*4*up*(1-up):0;
+  // 髋部朝向和重心高度
+  let hy=0,h=live?.835:.9,wd=live?.29:.19;
+  if(on){if(T==='over'||T==='smash'){hy=tau<-.02?-1.0*ss(-.95,-.45,tau)+1.0*ss(-.2,.02,tau):.2*ss(0,.12,tau)-.2*ss(.25,.5,tau);h=mix(.88,.8,A.J>.2?ss(-air-.2,-air-.05,tau)*(1-ss(-air,-air+.08,tau)):0)-(A.J>.2?.12*ss(air-.04,air+.06,tau)*(1-ss(air+.1,air+.3,tau)):0);wd=.24}
+    else if(T==='net'){const k=ss(-.36,-.02,tau)*(1-ss(.14,.42,tau));hy=Math.atan2(A.ux,A.uz)*.8*k+(A.bh?.55:-.2)*k;h=mix(.82,mix(.58,.8,ss(.9,1.75,A.c.y)),k)}
+    else if(T==='def'){const k=ss(-.3,-.02,tau)*(1-ss(.12,.36,tau));h=mix(.8,A.c.y<.8?.62:.7,k);hy=(A.bh?.35:-.35)*k;wd=.36}
+    else if(T==='mid'){hy=(A.bh?.5:-.5)*ss(-.3,-.05,tau)*(1-ss(.05,.3,tau))}
+    else if(T==='serve'){hy=-.45*(1-ss(.02,.3,tau));h=.9;wd=.17}}
+  const rq=r=>1-Math.exp(-dt*r);op.hy=mix(op.hy,hy,rq(16));op.h=mix(op.h,h,rq(18));
+  const F=V(Math.sin(op.hy),0,Math.cos(op.hy)),R=V(-Math.cos(op.hy),0,Math.sin(op.hy));
+  const P=V(op.x,op.h+jy+hopY,op.z);
+  // 脚步
+  const ft=op.ft,far=Math.max(...ft.map(f=>Math.hypot(f.x-P.x,f.z-P.z)));if(far>2.2)ft.forEach((f,i)=>{f.x=P.x+R.x*(i?-wd:wd);f.z=P.z+R.z*(i?-wd:wd);f.k=1});
+  const lun=(T==='net'&&tau>-.3&&tau<.17)||(T==='def'&&Math.abs(A.c.x-op.x)>.95&&tau>-.24&&tau<.14);
+  if(fly){const sc2=A.mal,g=up*up*(3-2*up);ft.forEach((f,i)=>{if(!A.off){f.fx=f.x-P.x;f.fz=f.z-P.z}
+      const la=sc2?(i?-.3:.34):(i?.12:-.14),ls=i?-.2:.2,tk=sc2?(i?mix(.24,-.12,ss(.3,.62,up)):mix(-.3,.2,ss(.3,.62,up))):mix(i?-.06:-.2,la,ss(.5,.9,up)); // 马来步在空中交换两腿
+      const lx=F.x*tk+R.x*ls,lz=F.z*tk+R.z*ls,e=ss(0,.22,up);f.x=P.x+mix(f.fx,lx,e);f.z=P.z+mix(f.fz,lz,e);f.k=1;f.y=jy*.94+(sc2?(i?.1:.22):.2)*Math.sin(Math.PI*up)**.8*(A.J>.2?1:.15);f.pit=.75*Math.sin(Math.PI*Math.min(1,up*1.08))+.1;f.yaw=op.hy+(i?.2:-.25)});A.off=true}
+  else{const spd=clamp(.2-.012*sp,.125,.2);
+    if(lun&&!A.lunge){A.lunge=true;const s=T==='def'?Math.sign(A.c.x-op.x):0,bx=T==='net'?A.sx:A.sx||op.x,bz=T==='net'?A.sz:op.z,i=T==='net'?0:s<0?0:1;A.li=i;const f=ft[i],lx=T==='net'?A.ux:s*.95,lz=T==='net'?A.uz:.25;swing(f,bx+lx*.66+(T==='net'?.08*-A.uz:0),bz+lz*.66,Math.max(.11,-tau-.015),.13);f.lun=true;f.ty=Math.atan2(lx,lz)}
+    ft.forEach((f,i)=>{const s=i?-1:1,o=ft[1-i],ld=.1,hx=P.x+R.x*s*wd+F.x*(i?-.03:.05)+op.vx*ld,hz=P.z+R.z*s*wd+F.z*(i?-.03:.05)+op.vz*ld;f.y=0;
+      if(f.k<1){if(!f.lun){f.tx=hx+op.vx*f.d*(1-f.k)*.6;f.tz=hz+op.vz*f.d*(1-f.k)*.6}f.k=Math.min(1,f.k+dt/f.d);const e=f.k*f.k*(3-2*f.k);f.x=mix(f.fx,f.tx,e);f.z=mix(f.fz,f.tz,e);f.y=Math.sin(Math.PI*f.k)*f.up;const w=f.lun?f.ty:op.hy+(i?.22:-.22);f.yaw=mix(f.yaw,w,rq(22));f.pit=mix(f.pit,f.lun?-.42*ss(.3,.8,f.k):.25*Math.sin(Math.PI*f.k),rq(26))}
+      else{if(f.lun&&!lun)f.lun=false;const e=Math.hypot(f.x-hx,f.z-hz),hold=lun&&(f.lun||A.li!==i&&e<1.25);
+        if(!hold&&e>(sp>.6?.2:.13)&&(o.k>=1||o.k>.72)&&!(e<Math.hypot(o.x-P.x+R.x*s*wd,o.z-P.z+R.z*s*wd)-.12&&o.k>=1&&!o.lun))swing(f,hx,hz,spd,.05+.012*sp);
+        f.pit=mix(f.pit,lun&&A.li!==i?.75:live&&sp<.4?.1:0,rq(f.lun?30:18));if(lun&&A.li!==i)f.yaw=mix(f.yaw,op.hy+(i?1:-1),rq(10))}f.y+=hopY})}
+  // 躯干
+  const ps=on?pose(T,tau,A.bh):pose('net',9);if(!live&&!on){ps.l=.06;ps.h=V(-.02,-.42,.2);ps.d=V(.25,.25,.9).normalize();ps.o=V(.06,-.5,.08)}
+  if(on&&A.mal&&(T==='smash'||T==='over')){ps.r+=.16*(1-ss(.1,.35,tau));ps.l-=.1*ss(-.3,-.1,tau)*(1-ss(-.06,0,tau))} // 头顶区：身体后仰成弓形
+  const hot=on&&Math.abs(tau)<.1,rt=hot?60:on?26:12;op.ty=mix(op.ty,ps.y+(on&&T==='net'?Math.atan2(A.ux,A.uz)*.5:0),rq(rt));op.le=mix(op.le,ps.l,rq(rt));op.ro=mix(op.ro,ps.r,rq(rt));
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(op.le,op.ty,op.ro,'YXZ')),at3=(x,y,z)=>V(x,y,z).applyQuaternion(q).add(P);
+  b.torso.position.copy(P);b.torso.quaternion.copy(q);b.hip.position.copy(P);b.hip.rotation.set(op.le*.35,op.hy+(op.ty-op.hy)*.25,0,'YXZ');
+  const nk=at3(0,.5,-.004),hd=at3(0,.672,.03);span(b.neck,nk,V().copy(hd).add(V(0,-.05,-.008)));b.head.position.copy(hd);
+  {const t=ball.p,dx=t.x-hd.x,dz=Math.max(.35,t.z-hd.z),yw=clamp(Math.atan2(dx,dz),op.ty-1.15,op.ty+1.15),pt=clamp(Math.atan2(t.y-hd.y,Math.hypot(dx,dz)),-.55,.8),k=rq(14);b.head.rotation.order='YXZ';b.head.rotation.y=mix(b.head.rotation.y,yw,k);b.head.rotation.x=mix(b.head.rotation.x,-pt*.85,k)}
+  // 腿
+  b.legs.forEach((g,i)=>{const f=ft[i],s=i?1:-1,a=V(s*.085,-.05,0).applyAxisAngle(UP,op.hy).add(P),n=V(f.x,.078+f.y+Math.max(0,Math.sin(f.pit))*.13+Math.max(0,-Math.sin(f.pit))*.03,f.z);const kd=V(Math.sin(f.yaw)+s*.12,.1,Math.cos(f.yaw));const m=ik(a,n,.43,.43,kd);
+    span(g.a,a,m);span(g.b,m,n);g.k.position.copy(m);g.f.position.copy(n);g.f.rotation.set(f.pit,f.yaw,0,'YXZ');g.f.translateY(-.03);g.f.translateZ(.045)});
+  // 手臂：击球瞬间，拍面中心正好在球上
+  const SR=at3(-.172,.405+(ps.h&&ps.h.y>.1||T==='smash'&&hot?.025:0),0),SL=at3(.172,.405,0),ry=new THREE.Quaternion().setFromAxisAngle(UP,mix(op.hy,op.ty,.7));
+  let hw=null;if(on){const c=A.c,dw=ps.d.clone().applyQuaternion(ry),sd=V().subVectors(c,SR),l=sd.length();sd.normalize();const pre=dw.clone().lerp(sd,l>.92?.95:l>.75?.6:.25).normalize();let hh=c.clone().addScaledVector(pre,-HEAD);const e=V().subVectors(hh,SR);if(e.length()>.556){hh=SR.clone().addScaledVector(e.normalize(),.556);pre.subVectors(c,hh).normalize()}hw={h:hh,d:pre}}
+  const loc=v=>v.clone().applyQuaternion(ry).add(SR);let hT,dT=ps.d.clone().applyQuaternion(ry);
+  if(ps.h)hT=loc(ps.h);else{const a=ps.ha?loc(ps.ha):hw.h,c=ps.hb?loc(ps.hb):hw.h;hT=a.clone().lerp(c,ps.e);const m=V().subVectors(hT,SR);if(m.length()>.55)hT.copy(SR).addScaledVector(m.normalize(),.55)}
+  if(hw&&Math.abs(tau)<.05)dT.lerp(hw.d,1-Math.abs(tau)/.05).normalize();
+  // 手的位置跟着身体走，再向目标靠拢
+  const iq=ry.clone().invert(),hl=hT.clone().sub(SR).applyQuaternion(iq),dl=dT.clone().applyQuaternion(iq),ar=on&&tau>-.1&&tau<.14?90:on?30:14,ka=on&&Math.abs(tau)<.018?1:rq(ar);op.hand.lerp(hl,ka);op.dir.lerp(dl,ka).normalize();op.pole.lerp(ps.p,rq(24));
+  const H=loc(op.hand),dd=op.dir.clone().applyQuaternion(ry),E=ik(SR,H,.29,.27,op.pole.clone().applyQuaternion(ry)),ar0=b.arms[0];span(ar0.a,SR,E);span(ar0.b,E,H);ar0.s.position.copy(SR);ar0.e.position.copy(E);span(b.wrist,H.clone().lerp(E,.18),H.clone().lerp(E,.42));
+  {const fc=on&&T==='net'?V(0,1,-.3):V(0,.05,1).applyQuaternion(ry);poseRacket(op.r,H,H.clone().addScaledVector(dd,HEAD),fc)}
+  let lt=ps.o?ps.o.clone().applyQuaternion(ry).add(SL):null;if(T==='serve'&&tau<0)lt=ball.p.clone().add(V(.05,-.03,-.03));else if(!lt)lt=SL.clone().add(V(.1,-.2,.3));else if(on&&(T==='smash'||T==='over')&&tau<-.12&&tau>-.7)lt.lerp(SL.clone().addScaledVector(V().subVectors(ball.p,SL).normalize(),.5),.6); // 左手指球
+  op.lh.lerp(lt.sub(SL).applyQuaternion(iq),rq(on?22:12));const LH=op.lh.clone().applyQuaternion(ry).add(SL),LE=ik(SL,LH,.29,.26,V(.7,-.7,-.25).applyQuaternion(ry)),ar1=b.arms[1];span(ar1.a,SL,LE);span(ar1.b,LE,LH);ar1.s.position.copy(SL);ar1.e.position.copy(LE);
+  tmp.subVectors(LH,LE).normalize();b.lh.position.copy(LH).addScaledVector(tmp,.035);b.lh.quaternion.setFromUnitVectors(UP,tmp);qa.setFromAxisAngle(YA,.4);b.lh.quaternion.multiply(qa);
+  op.head=H.clone().addScaledVector(dd,HEAD);op.sh.position.set(P.x,.013,P.z);op.sh.scale.setScalar(1-Math.min(.35,jy*.5));op.info={type:T,tau,on,jy,mal:A&&A.mal,bh:A&&A.bh}}
 
 // 自己：手臂和球拍（挂在镜头上）
 const vm=new THREE.Group();cam.add(vm);
-const mySkin=M(0xcf9470,{emissive:0x3a2013}),arm=seg(.05,.031,mySkin,vm),fist=add(new THREE.SphereGeometry(.043,14,10),mySkin,0,0,0,vm),mine=racket(vm,0xf2f4f5,0x18b7ae,0xc3172c),band=seg(.047,.043,M(0xf4f4f4),vm);
-const lhand=new THREE.Group();vm.add(lhand);{add(new THREE.SphereGeometry(.043,12,10),mySkin,0,0,0,lhand).scale.set(1,1.15,.55);for(let i=0;i<4;i++){const f=add(new THREE.CylinderGeometry(.0085,.0105,.085,8),mySkin,-.03+i*.02,.075-Math.abs(i-1.4)*.006,0,lhand);f.rotation.z=.18-i*.12}const t=add(new THREE.CylinderGeometry(.01,.012,.07,8),mySkin,.052,.025,0,lhand);t.rotation.z=-.85}
-const larm=seg(.05,.03,mySkin,vm);
-fist.scale.set(1,1.1,1);
+const mySkin=M(0xd6a079,{roughness:.55,emissive:0x2a160c}),arm=limb(vm,[[[0,.052],[.15,.055],[.4,.047],[.75,.031],[.9,.0275],[1,.026]],mySkin]),fist=new THREE.Group(),mine=racket(vm,{frame:0xf3f5f7,accent:0x12a89c,shaft:0x0e8f88,grip:'#b5162c',string:0xffffff}),band=limb(vm,[[[0,.0325],[.06,.0355],[.94,.041],[1,.0385]],M(0xf6f6f4,{roughness:.95})],[[[.38,.0385],[.42,.0392],[.58,.0408],[.62,.0405]],M(0x12a89c,{roughness:.95})]);
+gripHand(mine,mySkin,1.12);const lhand=new THREE.Group();vm.add(lhand);openHand(lhand,mySkin,1.05);const larm=limb(vm,[[[0,.052],[.2,.053],[.5,.043],[.85,.028],[1,.027]],mySkin]);
+const meS=blob(.8);meS.material.opacity=.4;
 const REST={h:V(.34,-.36,-.5),r:V(.12,-.2,-.9)};
 const hand=REST.h.clone(),head=REST.r.clone(),lpos=V(-.4,-.8,-.4);
+
 
 /* ---------- 比赛状态 ---------- */
 const LV=[{n:'新手',ts:.72,spd:3.4,react:.3,smash:.1,err:.09},{n:'球馆高手',ts:.85,spd:5,react:.2,smash:.22,err:.05},{n:'职业',ts:1,spd:6.3,react:.14,smash:.32,err:.03}];
@@ -256,6 +425,11 @@ function say(t,s){const c=$('call');if(auto)return;c.textContent=t;if(s){const e
 
 function launch(p,v,by){ball.tr=fly(p,v,true);ball.t=0;ball.by=by;ball.p.copy(p);trail.length=0;rally++;
   if(by==='me')planOp();else planMe()}
+// 单打发球规则：发球方得分为双数站右区、单数站左区，发到对角；court=1 时你在右区（对手也在他的右区），-1 时都在左区
+const SHORT=1.98;let court=1;
+const setCourt=()=>{court=drill?-court:score[server]%2?-1:1},serving=()=>phase==='serveMe'||phase==='serveOp'||(phase==='point'&&wait<.9);
+const serveX=()=>-court*(1.3-clamp(aim,-1,1)*court*.95); // 按左右方向在对角发球区里选落点
+const inServe=t=>t.x*(t.z>0?court:-court)>=-.03&&Math.abs(t.z)>=SHORT-.03; // 只看发球区，边线和底线另判
 const SY=2.45,JV=3.1; // 站立击球高度、起跳初速
 let manual=true;const dir={x:0,z:0};
 function spot(){const p=me.plan;if(!me.high){const d=p.c.x-me.x;if(Math.abs(d)>.12)me.side=d<0?-1:1}else me.side=1;p.x=p.c.x-(me.high?.3:.42*me.side);p.z=Math.max(.9,p.c.z+(me.high?.55:.95));p.d=Math.hypot(p.x-me.x,p.z-me.z)}
@@ -271,11 +445,13 @@ function planMe(){const tr=ball.tr,n=tr.pts.length;let pick=null,i;me.pend=null;
   me.plan={t:pick*DT,c,jh:0,jt:99};if(me.high)for(i=1;i<pick;i++){const a=tr.pts[i];if(a[1]<SY+.46&&a[1]<tr.pts[i-1][1]&&a[2]>0){me.plan.jt=i*DT-.316;break}}spot()}
 function planOp(){const tr=ball.tr,d=LV[lv],n=tr.pts.length;let ok=null,last=null;const q=ball.q||0,r=d.react*(ball.kind==='smash'?1+.3*q+(ball.jh||0)*.7:1);
   const out=Math.abs(tr.x)>W+.12||tr.z<-L-.12;
-  if(tr.hit||(out&&Math.random()<.8)){op.plan={t:99,c:V(tr.x,1.2,Math.min(-1,tr.z)),ok:false};return}
+  if(tr.hit||(out&&Math.random()<.8)){op.plan={t:99,c:V(tr.x,1.2,Math.min(-1,tr.z)),ok:false};op.act=null;return}
   for(let i=1;i<n;i++){const a=tr.pts[i];if(a[2]>-.4||a[1]<.22||a[2]<-7.4)continue;last=i;const t=i*DT;if(a[1]>2.65||(tr.peak>3.3&&a[1]>2.55))continue;
     if(t>r+Math.max(0,Math.hypot(a[0]-op.x,(a[2]-.3)-op.z)-1.0)/d.spd){ok=i;break}}
   if(ok&&Math.random()<d.err*(ball.kind==='smash'?1+2*q:1)&&!drill)ok=null;
-  const i=ok||last||n-1;op.plan={t:i*DT,c:V(...tr.pts[i]),ok:!!ok}}
+  let i=ok||last||n-1;const k=Math.random();
+  if(ok&&!drill&&k<d.smash&&tr.pts[i][1]>2.2)for(let j=Math.ceil((r+.3)/DT);j<i;j++){const a=tr.pts[j];if(a[2]<-.4&&a[1]<=2.84&&a[1]<tr.pts[j-1][1]&&j*DT>r+Math.max(0,Math.hypot(a[0]-op.x,a[2]-.3-op.z)-.6)/d.spd){i=j;break}} // 杀球时跳起来，在更高处击球
+  op.plan={t:i*DT,c:V(...tr.pts[i]),ok:!!ok,k};setAct(op.plan.c,op.plan.t,k,!!ok)}
 
 function shot(kind,p,q,jh=0){const j=1-q,tx=clamp(aim,-1,1)*2.42+rnd(-.55,.55)*j;let v,name=kind;
   const bad=q<.5&&Math.random()<.22;
@@ -295,12 +471,12 @@ function strike(kind,q){const pl=me.plan,D=pl.d;me.pend=null;
   else if(s.name==='net'){trailPow=.18;hush();whip=.1;if(q>.9){slow=.5;slowK=.55;say('贴网')}}
   else{trailPow=.45;whip=.12;if(q>.9)say(s.name==='drive'?'平抽':'好球')}}
 function tap(kind){if(paused)return;if(kind==='jump'){jump();return}
-  if(phase==='serveMe'){if(wait>0)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=V(me.x+.2,1.05,me.z-.6);ball.p.copy(p);me.side=1;me.high=false;const x=(aim||rnd(-.4,.4))*2;launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;hitSound('lift',.7);return}
+  if(phase==='serveMe'){if(wait>0||me.x*court<.15)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=V(me.x+.2,1.05,me.z-.6);ball.p.copy(p);me.side=1;me.high=false;const x=serveX()+rnd(-.2,.2);launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;hitSound('lift',.7);return}
   if(phase!=='rally'||ball.by!=='op'||!me.plan||me.pend||me.cool>0)return;
   const ts=LV[lv].ts,e=(ball.t-me.plan.t)/ts+.04;
   if(e<-.36){if(me.plan.t-ball.t<1.2){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(me.plan.c);burst(900,.12,.2);say('早了')}return}
-  if(e>.17)return;const a=Math.abs(e);me.pend={kind,q:a<.065?1:a<.125?.7:.3,t:Math.max(ball.t+.035,me.plan.t-.09)}}
-function opHit(){const d=LV[lv],p=ball.p.clone(),r=Math.random();op.sw=0;op.c.copy(p);let v,k;
+  if(e>.17)return;const a=Math.abs(e);if(kind==='smash'&&me.high)whoosh(Math.max(.035,me.plan.t-.09-ball.t)/LV[lv].ts);me.pend={kind,q:a<.065?1:a<.125?.7:.3,t:Math.max(ball.t+.035,me.plan.t-.09)}}
+function opHit(){const d=LV[lv],p=ball.p.clone(),r=op.plan.k;op.sw=0;op.c.copy(p);let v,k;
   const away=(me.x>0?-1:1)*(Math.random()<.68?1:-1),tx=away*rnd(.5,2.3),wide=Math.random()<d.err*.8&&!drill;
   if(drill){k='lift';v=arc(p,rnd(-1.7,1.7),rnd(3.6,5.2),p.y>2?.75:1.02,.6)}
   else if(p.y>2.2&&r<d.smash){k='smash';v=flat(p,tx,4.6,46+lv*8)}
@@ -309,14 +485,15 @@ function opHit(){const d=LV[lv],p=ball.p.clone(),r=Math.random();op.sw=0;op.c.co
   else if(p.y>1&&r>.9){k='drive';v=arc(p,tx,5.2,.05,.15)}
   else{k='lift';v=arc(p,wide?Math.sign(tx)*2.95:tx*.9,ball.kind==='smash'&&ball.q>.6?rnd(3.4,5):rnd(4.8,6.2),p.y>2?.7:1,.5)}
   ball.kind=k;trailPow=k==='smash'?.9:k==='net'?.15:.35;hitSound(k,.8,true);launch(p,v,'op')}
-function land(){const t=ball.tr,mineHit=ball.by==='me',inn=!t.hit&&Math.abs(t.x)<=W+.03&&Math.abs(t.z)<=L+.03&&(mineHit?t.z<0:t.z>0);
+function land(){const t=ball.tr,mineHit=ball.by==='me',sv=rally===1&&!drill,inn=!t.hit&&(!sv||inServe(t))&&Math.abs(t.x)<=W+.03&&Math.abs(t.z)<=L+.03&&(mineHit?t.z<0:t.z>0);
   const w=(inn?mineHit:!mineHit)?0:1;burst(300,.06,.35);if(!auto){stat.rally=Math.max(stat.rally,rally)}
-  phase='point';wait=drill?.9:1.5;server=drill?1:w;if(!drill)score[w]++;
-  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='net'?'放网得分！':'得分'):t.hit?'对手下网':'对手出界')}
-  else{cheer(.16);say(t.hit?'下网':mineHit?'出界':'丢分')}
+  phase='point';wait=drill?.9:1.5;server=drill?1:w;if(!drill)score[w]++;setCourt();
+  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='net'?'放网得分！':'得分'):sv?'对手发球失误':t.hit?'对手下网':'对手出界')}
+  else{cheer(.16);say(sv&&mineHit?'发球失误':t.hit?'下网':mineHit?'出界':'丢分')}
   hud();const[a,b]=score,m=Math.max(a,b);if(!drill&&m>=11&&(Math.abs(a-b)>=2||m>=15))phase='over'}
 function next(){rally=0;op.plan=null;me.plan=null;ball.by='';if(server===0){phase='serveMe';wait=.35}else{phase='serveOp';wait=1.1}}
-function serveOp(){phase='rally';rally=0;const p=V(op.x-.15,1.05,op.z+.55);ball.p.copy(p);op.c.copy(p);op.sw=0;ball.kind='lift';trailPow=.3;hitSound('lift',.7,true);launch(p,drill||Math.random()<.65?arc(p,rnd(-1.6,1.6),rnd(4.2,5.9),1.02,.6):arc(p,rnd(-1.5,1.5),2.4,.3,.14),'op')}
+function serveOp(){phase='rally';rally=0;const p=V(op.x-.15,1.05,op.z+.55);ball.p.copy(p);op.c.copy(p);op.sw=0;op.act=Object.assign(op.act||{},{type:'serve',c:p.clone(),t:0,J:0,ux:0,uz:1});ball.kind='lift';trailPow=.3;hitSound('lift',.7,true);const bad=!drill&&Math.random()<LV[lv].err*.6,x=court*(bad?rnd(2.9,3.2):rnd(.4,2.2));
+  launch(p,drill||Math.random()<.65?arc(p,x,rnd(4.2,5.9),1.02,.6):arc(p,x,2.4,.3,.14),'op')}
 function hud(){$('s0').textContent=drill?stat.top||'0':score[0];$('s1').textContent=score[1];$('n0').textContent=drill?'最快 km/h':'你';for(const e of[$('s1'),$('n1'),$('score').children[2]])e.hidden=drill;$('n0').className=server===0?'on':'';$('n1').className=server===1?'on':''}
 let tipOld='';function tip(t){if(t!==tipOld){tipOld=t;$('tip').textContent=t;$('tip').hidden=!t}}
 
@@ -329,8 +506,9 @@ function step(dt){
   if(phase==='serveOp'){ball.p.set(op.x+.1,1.15,op.z+.5);ball.v.set(0,-1,.2)}
   me.cool=Math.max(0,me.cool-dt);wait-=dt;
   // 对手
-  const d=LV[lv];if(phase==='rally'&&ball.by==='me'&&op.plan){const c=op.plan.c;op.c.copy(c);if(ball.t>d.react*.8&&op.plan.t<90)toward(op,c.x+(c.x>op.x?-.45:.35),c.z-.35,d.spd*1.05,dt);else toward(op,op.x,op.z,0,dt);if(op.plan.ok&&ball.t>=op.plan.t)opHit()}
-  else toward(op,0,phase==='serveOp'?-2.6:-3.5,phase==='rally'?d.spd*.75:2.2,dt);
+  const d=LV[lv];if(phase==='rally'&&ball.by==='me'&&op.plan){const c=op.plan.c;op.c.copy(c);if(ball.t>d.react*.8&&op.plan.t<90&&op.act)toward(op,op.act.sx,op.act.sz,d.spd*1.05,dt);else toward(op,op.x,op.z,0,dt);if(op.plan.ok&&ball.t>=op.plan.t)opHit()}
+  else if(serving())toward(op,-court*(server===1?.55:1.25),server===1?-2.6:-3.5,3.4,dt);
+  else toward(op,0,-3.5,op.sw<.16?.4:phase==='rally'?d.spd*.8:2.2,dt); // 先站稳，再回中
   // 自己
   if(me.jy>0||me.jv>0){me.jy+=me.jv*dt;me.jv-=9.8*dt;if(me.jy<=0){me.jy=0;me.jv=0;me.dip=.09;burst(160,.07,.25,'lowpass')}}
   const run=manual&&!auto;
@@ -342,9 +520,10 @@ function step(dt){
     if(me.plan){spot();l=me.plan.t-ball.t;if(auto&&!me.pend&&l<.04)tap(me.high?(Math.random()<.6?'smash':'lift'):Math.random()<.5?'net':'lift');
       if(me.pend&&ball.t>=me.pend.t)strike(me.pend.kind,me.pend.q);else if(!me.pend&&!me.plan.late&&l<-.17*d.ts)rescue()}}
   else if(run&&phase==='rally')walk(dt);
-  else toward(me,0,phase==='serveMe'?2.9:3.9,phase==='rally'?(me.sw>.22?3.6:0):2.6,dt);
+  else if(serving())toward(me,court*(server===0?.55:1.25),server===0?2.7:3.8,3.4,dt);
+  else toward(me,0,3.9,phase==='rally'?(me.sw>.22?3.6:0):2.6,dt);
   if(phase==='rally'&&ball.t>=ball.tr.T)land();
-  if(phase==='point'&&wait<=0)next();if(phase==='serveOp'&&wait<=0)serveOp();if(phase==='serveMe'&&auto&&wait<-.5){tap('lift')}
+  if(phase==='point'&&wait<=0)next();if(phase==='serveOp'&&wait<=0&&(op.x*-court>.2||wait<-2))serveOp();if(phase==='serveMe'&&auto&&wait<-.5){tap('lift')}
   if(phase==='over'&&wait<=0){if(auto){score=[0,0];next()}else finish()}
 }
 function view(dt){ // 镜头：来球抬头追，出手后甩回对手
@@ -377,13 +556,13 @@ function arms(dt,inc,l){ // 球拍先收在画面外，再劈进来
   lpos.lerp(LP,1-Math.exp(-dt*(me.sw<.2?20:12)));lhand.position.copy(lpos);lhand.rotation.set(-.35,.3,-.25);span(larm,V(lpos.x-.16,lpos.y-.34,lpos.z+.22),lpos.clone().add(V(-.005,-.03,.01)));
 }
 const ring=$('ring');
-const arrow=$('arrow'),jcue=$('jcue'),jb=$('pad').children[1];let src='key';
+const arrow=$('arrow'),jcue=$('jcue'),jb=$('pad').children[1];let src='key',still=9;
 let lastT=performance.now();
 function frame(now){requestAnimationFrame(frame);let real=Math.min(.05,(now-lastT)/1000);lastT=now;if(paused)real=0;tick(real);ren.render(sc,cam)}
 function tick(real){
   if(freeze>0){freeze-=real;view(0);arms(real,false,9);fx(real);place();return}
   slow=Math.max(0,slow-real);let dt=real*LV[lv].ts*(slow>0?slowK:1);
-  if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));
+  if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));else if((still+=real)>.18)aim*=Math.exp(-real*3.5); // 鼠标停下后，瞄准慢慢回到中间
   for(let r=dt;r>0;r-=1/90)step(Math.min(r,1/90));
   me.sw+=real;const inc=phase==='rally'&&ball.by==='op'&&me.plan&&me.sw>.12,l=inc?me.plan.t-ball.t:9;
   view(real);arms(real,inc&&l>-.2,l);poseOp(dt);fx(real);place();
@@ -398,36 +577,40 @@ function tick(real){
   tip(phase==='serveMe'?'你发球：放网键发短球，其他键发高球':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
 function place(){bird.position.copy(ball.p);const d=ball.p.distanceTo(cam.position),s=Math.max(1.25,d*.24);bird.scale.setScalar(s);if(ball.v.lengthSq()>1e-9){q0.setFromUnitVectors(UP,tmp.copy(ball.v).normalize());bird.quaternion.slerp(q0,.5)}
   halo.position.copy(ball.p);halo.scale.setScalar(.05*d+.04);birdS.position.set(ball.p.x,.014,ball.p.z);birdS.material.opacity=clamp(1.1-ball.p.y*.12,.35,1);
-  mark.visible=!auto&&phase==='rally';goal.visible=!auto&&manual&&phase==='rally'&&ball.by==='op'&&!!me.plan;if(goal.visible)goal.position.set(me.plan.x,.02,me.plan.z);mark.position.x=aim*2.42;drawTrail(ball.p)}
+  mark.visible=!auto&&(phase==='rally'||phase==='serveMe');zone.visible=!auto&&!drill&&(phase==='serveMe'||phase==='serveOp');if(zone.visible){const k=phase==='serveMe'?-1:1;zone.position.set(k*court*1.295,.015,k*4.34)}goal.visible=!auto&&manual&&phase==='rally'&&ball.by==='op'&&!!me.plan;if(goal.visible)goal.position.set(me.plan.x,.02,me.plan.z);mark.position.x=phase==='serveMe'?serveX():aim*2.42;drawTrail(ball.p)}
 function fx(dt){trailPow*=Math.exp(-dt*(ball.kind==='smash'?1.6:.6));flashT=Math.max(0,flashT-dt*9);flash.material.opacity=flashT;flash.scale.setScalar(.25+(1-flashT)*.9);
   for(const b of bits)if(b.life>0){b.life-=dt*1.3;b.v.multiplyScalar(Math.exp(-dt*4));b.v.y-=dt*1.2;b.position.addScaledVector(b.v,dt);b.rotation.x+=dt*9;b.rotation.y+=dt*7;b.material.opacity=b.life;b.visible=b.life>0}}
 
 /* ---------- 界面与输入 ---------- */
-function start(d){sound();drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();document.activeElement&&document.activeElement.blur()}
+function start(d){sound();drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;court=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();grab();document.activeElement&&document.activeElement.blur()}
 function record(){best.top=Math.max(best.top,stat.top);best.rally=Math.max(best.rally,stat.rally);try{localStorage.setItem('luoyu',JSON.stringify(best))}catch(e){}showBest()}
 function showBest(){$('best').textContent=best.top?`你的纪录：最快杀球 ${best.top} km/h，最长 ${best.rally} 拍`:''}
-function menu(t,p){record();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
+function menu(t,p){record();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;grab();ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
 function finish(){const w=score[0]>score[1];menu(w?'赢了':'再来',`${score[0]} : ${score[1]}，最快杀球 ${stat.top} km/h，最长一回合 ${stat.rally} 拍。`);score=[0,0];next()}
+// 打球时隐藏并锁住鼠标，暂停和回到菜单时放开；浏览器不允许锁定时，只隐藏指针
+let esc=0;const locked=()=>document.pointerLockElement===cv;
+function grab(){const on=!auto&&!paused;document.body.classList.toggle('play',on);try{if(!on){if(locked())document.exitPointerLock()}else if(!locked()&&document.body.classList.contains('mouse')){const q=cv.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}}catch(e){}}
+document.addEventListener('pointerlockchange',()=>{if(locked()&&(auto||paused)){document.exitPointerLock();return}if(!locked()&&!auto&&!paused){esc=performance.now();$('pause').click()}});
+for(const n of['pointerdown','pointermove'])addEventListener(n,e=>document.body.classList.toggle('mouse',e.pointerType==='mouse'),true);
 let resume=null;
-function pause(v){if(auto)return;paused=v;$('pause').textContent=v?'继续':'暂停';tipOld='';if(v)tip('已暂停。按 Esc 继续，或再按 Q 回到菜单')}
+function pause(v){if(auto)return;paused=v;grab();$('pz').hidden=!v;$('pause').textContent=v?'继续':'暂停'}
 $('play').onclick=()=>start(false);$('drill').onclick=()=>start(true);
-$('pause').onclick=()=>{pause(!paused);if(paused&&matchMedia('(pointer:coarse)').matches){tipOld='';tip('已暂停')}quit.hidden=!paused};
-const quit=document.createElement('button');quit.textContent='退出';quit.hidden=true;$('top').prepend(quit);
-quit.onclick=()=>{paused=false;quit.hidden=true;$('pause').textContent='暂停';menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
-$('mute').onclick=()=>{muted=!muted;if(ac)out.gain.value=muted?0:.8;$('mute').textContent=muted?'开声音':'静音'};
+$('pause').onclick=()=>pause(!paused);$('go').onclick=()=>pause(false);
+const quit=$('quit');quit.onclick=()=>{paused=false;$('pz').hidden=true;$('pause').textContent='暂停';menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
+$('mute').onclick=()=>{muted=!muted;if(ac)out.gain.value=muted?0:.8;$('mute').textContent=$('mute2').textContent=muted?'开声音':'静音'};$('mute2').onclick=()=>$('mute').click();
 $('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;lv=+b.dataset.l;for(const x of $('lv').children)x.setAttribute('aria-pressed',x===b)};
 for(const b of $('rn').children)b.onclick=()=>{manual=b.dataset.r==='1';for(const x of $('rn').children)x.setAttribute('aria-pressed',x===b)};
 for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.preventDefault();tap(b.dataset.k)});b.addEventListener('click',e=>{if(e.detail===0)tap(b.dataset.k)})}
 const KEY={KeyJ:'smash',Space:'jump',KeyK:'net',KeyL:'lift'},dn={};
-addEventListener('keydown',e=>{if(auto)return;if(e.code==='Escape'){$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
-  if(KEY[e.code]&&!(e.code==='Space'&&e.target.tagName==='BUTTON')){e.preventDefault();if(!e.repeat){if(e.code!=='Space')src='key';tap(KEY[e.code])}}dn[e.code]=1;ka()});
+addEventListener('keydown',e=>{if(auto)return;if(e.code==='Escape'){if(performance.now()-esc>300)$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
+  if(KEY[e.code]&&!(e.code==='Space'&&e.target.tagName==='BUTTON')){e.preventDefault();if(!e.repeat){if(e.code!=='Space'&&!(src==='mouse'&&still<.5))src='key';tap(KEY[e.code])}}dn[e.code]=1;ka()});
 addEventListener('keyup',e=>{delete dn[e.code];ka()});
 const ka=()=>{dir.x=(dn.KeyD||dn.ArrowRight?1:0)-(dn.KeyA||dn.ArrowLeft?1:0);dir.z=(dn.KeyS||dn.ArrowDown?1:0)-(dn.KeyW||dn.ArrowUp?1:0)};
 const cv=$('gl'),stick=$('stick');let tid=null,tx0=0,ty0=0;
 const letGo=()=>{tid=null;dir.x=dir.z=0;stick.hidden=true};
-cv.addEventListener('pointerdown',e=>{if(auto)return;if(e.pointerType==='mouse'){src='mouse';aim=clamp((e.clientX/innerWidth-.5)*2.6,-1,1);tap(e.button===2?'net':e.button===1?'lift':'smash')}
+cv.addEventListener('pointerdown',e=>{if(auto)return;if(e.pointerType==='mouse'){if(!locked())grab();if(src!=='mouse'){src='mouse';aim=0}tap(e.button===2?'net':e.button===1?'lift':'smash')}
   else if(tid===null){src='key';tid=e.pointerId;tx0=e.clientX;ty0=e.clientY;stick.style.left=tx0+'px';stick.style.top=ty0+'px';stick.firstElementChild.style.transform='';stick.hidden=false}});
-addEventListener('pointermove',e=>{if(auto)return;if(e.pointerType==='mouse'){if(e.target===cv&&Math.abs(e.movementX)+Math.abs(e.movementY)>1){src='mouse';aim=clamp((e.clientX/innerWidth-.5)*2.6,-1,1)}}
+addEventListener('pointermove',e=>{if(auto)return;if(e.pointerType==='mouse'){const m=e.movementX;if(Math.abs(m)>1&&!paused){if(src!=='mouse'){src='mouse';aim=0}aim=clamp(aim+m/130,-1,1);still=0}} // 看鼠标往哪边移，不看指针在哪
   else if(e.pointerId===tid){let x=(e.clientX-tx0)/50,y=(e.clientY-ty0)/50;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}dir.x=x;dir.z=y;stick.firstElementChild.style.transform=`translate(${x*42}px,${y*42}px)`}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===tid)letGo()});
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -435,6 +618,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&!
 addEventListener('blur',()=>{for(const k in dn)delete dn[k];ka();letGo()});
 function size(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();showBest();next();requestAnimationFrame(frame);
-window.luoyu={dir,set man(v){manual=v},tap,start,tick,me,op,ball,get s(){return{phase,score,rally,stat,auto,wait}},set aim(v){aim=v;src='mouse'},set lv(v){lv=v},pause:v=>paused=v,draw:()=>ren.render(sc,cam),V};
+window.luoyu={dir,set man(v){manual=v},tap,start,tick,me,op,ball,get s(){return{court,server,phase,score,rally,stat,auto,wait}},set aim(v){aim=v;src='mouse'},set lv(v){lv=v},pause:v=>paused=v,draw:()=>ren.render(sc,cam),cam,sc,LV,V};
 }
 </script></body></html>
