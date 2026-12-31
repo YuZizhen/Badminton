@@ -115,7 +115,7 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
   <p id="vs"></p>
   <div id="rn" class="seg" role="group" aria-label="跑位方式"><button data-r="1" aria-pressed="true">自己跑位</button><button data-r="0" aria-pressed="false">自动跑位</button></div>
   <div class="acts"><button id="play">开始比赛</button><button id="drill">只练杀球</button><button id="learn">新手教学</button></div>
-  <ul><li class="pc">电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li class="pc">鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li class="pc">劈吊：按住 Shift 再杀球（左键或 J），看着像杀球，球落在网前</li><li class="tc">左手推摇杆跑位；右手按住杀球、放网或高球，左右滑选方向，光圈变红时松手；按住杀球往下滑是劈吊</li><li id="best"></li></ul>
+  <ul><li class="pc">电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li class="pc">鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li class="pc">劈吊：按住 Shift 再杀球（左键或 J），看着像杀球，球落在网前。假放真推：网前按住 Shift 再放网（右键或 K），球推到后场</li><li class="tc">左手推摇杆跑位；右手按住杀球、放网或高球，左右滑选方向，光圈变红时松手；按住杀球往下滑是劈吊，网前按住放网往上滑是假放真推</li><li id="best"></li></ul>
 </div><button id="gear">设置</button></div>
 
 <script src="three.min.js"></script>
@@ -185,7 +185,7 @@ function smashClip(sp,v,from){smashStop();const t=ac.currentTime,s=ac.createBuff
 function smashSoon(){const q=me.pend;if(early!==q)early=null;if(!SMASH_CLIP||!ac||!smashB||early===q||q.kind!=='smash'||q.sl||!me.high||me.plan.d>1.2||ball.p.y<1.8)return;const left=(q.t-ball.t)/(ball.r||1);if(left<=SMASH_LEAD){early=q;calmDown(.05);const D=me.plan.d,a=Math.min(q.q,D<.5?1:D<.9?.7:.4,me.plan.late?.7:1);smashClip((ball.p.z<2.8?46:53)+a*a*21+(me.jy>.05?me.plan.jh||0:0)*30,1,Math.min(.045,Math.max(0,SMASH_LEAD-left)))}}
 // 高球按击球点分：头顶打的是高远球，低处往上打的是挑球
 const serveSound=far=>hitSound(Math.abs(ball.tr.z)<3.4?'net':'clear',.6,far);
-const hitName=(k,p)=>k==='lift'?p.y>1.75?'clear':'raise':k==='net'&&HITS.drop&&(p.y>1.75||Math.abs(p.z)>3.2)?'drop':k; // 头顶或后场打的是吊球，放网声只用在网前
+const hitName=(k,p)=>k==='push'?'raise':k==='lift'?p.y>1.75?'clear':'raise':k==='net'&&HITS.drop&&(p.y>1.75||Math.abs(p.z)>3.2)?'drop':k; // 头顶或后场打的是吊球，放网声只用在网前
 function hitClip(h,v){const t=ac.currentTime;if(hitting){hitting.g.gain.setTargetAtTime(0,t,.03);hitting.s.stop(t+.2)}
   const s=ac.createBufferSource(),g=ac.createGain(),pre=ac.createGain(),w=ac.createWaveShaper();s.buffer=h.buf;pre.gain.value=h.vol/4;w.curve=SOFT;g.gain.value=v*(.9+Math.random()*.1);s.connect(pre);pre.connect(w);w.connect(g);g.connect(out);s.start(0,h.from);const x=hitting={s,g};s.onended=()=>{if(hitting===x)hitting=null}}
 let earlyS=null;
@@ -948,25 +948,25 @@ function confetti(dt){if(!conf.visible)return;conf.t-=dt;if(conf.t<0){conf.visib
 /* ---------- 比赛状态 ---------- */
 const LV=[{n:'新手',ts:.72,spd:3.4,react:.3,smash:.1,err:.09},{n:'球馆高手',ts:.85,spd:5,react:.2,smash:.22,err:.05},{n:'职业',ts:1,spd:6.3,react:.14,smash:.32,err:.03}];
 let lv=0,phase='serveOp',auto=true,drill=false,paused=false,score=[0,0],server=1,wait=1,rally=0,aim=0,freeze=0,slow=0,slowK=1,shake=0,punch=0,whip=0,yaw=0,pitch=0,bob=0;
-/* ---------- 新手教学：跑位、看光圈、选方向、起跳杀球 ---------- */
+/* ---------- 新手教学：移动、红圈、方向、假动作（劈吊、假放真推） ---------- */
 let tut=null,seen=false;try{seen=!!localStorage.getItem('luoyu-tut')}catch(e){}
 const beam=add(new THREE.CylinderGeometry(.42,.42,2.4,28,1,true),B(0xffc53d,{transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}));beam.visible=false;
 const SPOT=[-1,2.5];
-const LESSON=()=>touch?['推左下角的摇杆，跑进黄色光柱','光圈收小、变红的那一刻，点一下“高球”','按住“高球”往左或往右滑，变红时松手',manual?'“跳”键变蓝就按，光圈变红时再按“杀球”':'光圈变红时按“杀球”']
-  :['按 W A S D，跑进黄色光柱','光圈收小、变红的那一刻，按 L 或鼠标中键','出手时鼠标往左或往右移（或按住 A / D），球就往那边飞',manual?'出现“跳”就按空格，光圈变红时按 J 或鼠标左键':'光圈变红时按 J 或鼠标左键'];
+const LESSON=()=>touch?['推左下角的摇杆，跑进黄色光柱','光圈收小、变红的那一刻，点一下“高球”','按住“高球”往左或往右滑，变红时松手','按住“杀球”往下滑，变红时松手：假装杀球，球落网前','网前球：按住“放网”往上滑，变红时松手，假装放网，推到后场']
+  :['按 W A S D，跑进黄色光柱','光圈收小、变红的那一刻，按 L 或鼠标中键','出手时鼠标往左或往右移（或按住 A / D），球就往那边飞','变红时按住 Shift 再按鼠标左键或 J：假装杀球，球落网前','网前球：变红时按住 Shift 再按鼠标右键或 K，假装放网，推到后场'],STEP=['移动','红圈','方向','假动作：劈吊','假动作：假放真推'];
 function lesson(){const on=!!tut,i=on?tut.i:-1;$('tut').hidden=!on;$('score').hidden=on;beam.visible=i===0;
-  stick.classList.toggle('hint',i===0);for(const b of $('pad').children)b.classList.toggle('hint',i>0&&(i===3?['smash','jump']:['lift']).includes(b.dataset.k));if(!on)return;
-  const a=LESSON(),f=manual?0:1;$('tut').children[0].textContent=`新手教学 ${i-f+1} / ${4-f}`;$('tut').children[1].textContent=a[i];$('skip').textContent=touch?'跳过':'跳过 Enter'}
+  stick.classList.toggle('hint',i===0);for(const b of $('pad').children)b.classList.toggle('hint',i>0&&[i===3?'smash':i===4?'net':'lift'].includes(b.dataset.k));if(!on)return;
+  const a=LESSON(),f=manual?0:1;$('tut').children[0].textContent=`新手教学 ${Math.min(i,3)-f+1} / ${4-f}　${STEP[i]}`;$('tut').children[1].textContent=a[i];$('skip').textContent=touch?'跳过':'跳过 Enter'}
 function learn(){tut={i:manual?0:1,done:false,tries:0,lv};lv=0;start(true,true);if(tut.i===0){phase='free';me.x=.3;me.z=6.4;ball.tr=null;ball.p.set(0,-9,0)}lesson()}
 function unlearn(){if(!tut)return;lv=tut.lv;tut=null;seen=true;try{localStorage.setItem('luoyu-tut','1')}catch(e){}lesson()}
 function cleared(){if(tut.done)return;tut.done=true;cheer(.3)}
-function graded(s,q,jh,e){ // 教学里打出一拍以后的点评；同一步试三次就放行
-  const i=tut.i,ok=i===1?q>=.7:i===2?Math.abs(aim)>.35:s==='smash'&&(jh>.05||!manual);op.plan=null;op.act=null;
-  if(ok){cleared();say(['','时机很准','方向对了','漂亮的杀球'][i])}
+function graded(s,q,e){ // 教学里打出一拍以后的点评；同一步试三次就放行
+  const i=tut.i,ok=i===1?q>=.7:i===2?Math.abs(aim)>.35:s===(i===3?'slice':'push');op.plan=null;op.act=null;
+  if(ok){cleared();say(['','时机很准','方向对了','骗过对手了','推到后场了'][i])}
   else if(++tut.tries>2){cleared();say('先这样','比赛里慢慢练')}
-  else say(i===1?(e<0?'早了一点':'晚了一点'):i===2?'没有偏':s==='smash'?'先起跳再杀':'按“杀球”','再来一次')}
-function onward(){ // 一球结束：过关就进下一步，全部学完直接开赛
-  if(!tut.done)return true;tut.done=false;tut.tries=0;if(++tut.i>3){unlearn();start(false);say('学会了','放网打网前，高球打后场');return false}lesson();return true}
+  else say(i===1?(e<0?'早了一点':'晚了一点'):i===2?'没有偏':i===4?touch?s==='net'?'要往上滑再松手':'按住“放网”':s==='net'?'要按住 Shift':'按 Shift + 放网':touch?s==='smash'?'要往下滑再松手':'按住“杀球”':s==='smash'?'要按住 Shift':'按 Shift + 杀球','再来一次')}
+function onward(){ // 一球结束：过关就进下一步，全部学完回到首页
+  if(!tut.done)return true;tut.done=false;tut.tries=0;if(++tut.i>4){menu('落羽','教学完成！选好难度就可以开始比赛。'+(manual?'比赛里出现“跳”就起跳，杀球更快。':''));score=[0,0];next();return false}lesson();return true}
 let stat={top:0,rally:0,win:0};let best={top:0,rally:0};try{best={...best,...JSON.parse(localStorage.getItem('luoyu')||'{}')}}catch(e){}
 const me={x:0,z:3.8,y:0,jy:0,jv:0,cx:0,cz:3.8,plan:null,pend:null,cool:0,sw:9,kind:'',c:V(),side:1,high:false};
 const ball={tr:null,t:0,by:'',p:V(0,1,-3),v:V(0,-1,0)};
@@ -980,15 +980,23 @@ const DROP=1.12;
 /* ---------- 劈吊（SLICE 改成 false 就关掉） ----------
    头顶球按住 Shift 再杀球（鼠标左键或 J），手机按住“杀球”往下滑：引拍和杀球一样，击球时拍面侧切，球快但落在网前。 */
 const SLICE=true,slice={heat:0,used:false};
-const pulled=(dx,dy)=>dy>.5&&dy>Math.abs(dx)*.8; // 只用于触屏：明显往下滑才算，左右滑时带点下移仍是杀球
-const sliceable=k=>SLICE&&!tut&&k==='smash'&&me.high;
-function sliceShot(p,tx,q){const j=1-q,v=arc(p,tx,-2.15-j*.9,-.3,.035+j*.22);if(Math.random()<(q>.9?.02:q>.6?.12:.42))v.multiplyScalar(.84);return v}
+const pulled=(dx,dy)=>dy>.5&&dy>Math.abs(dx)*.8; // 只用于触屏：明显往下滑（放网键是往上滑）才算，左右滑时带点上下仍是原来的球
+const sliceable=k=>SLICE&&(!tut||tut.i===3)&&k==='smash'&&me.high;
+function sliceShot(p,tx,q){const j=1-q,v=arc(p,tx,-2.15-j*.9,-.3,.035+j*.22);if(!tut&&Math.random()<(q>.9?.02:q>.6?.12:.42))v.multiplyScalar(.84);return v}
 // 对手先按杀球防守，慢半拍才往前冲；连着用会越来越容易被看穿，中间打别的球会让他忘掉一些
 // 越难的对手：越早看穿、停顿越短、接到后越会反击
 const FOOL=[{see:.12,more:.27,late:.24},{see:.18,more:.34,late:.37},{see:.2,more:.38,late:.42}],HIT=[{push:.1,net:.36},{push:.35,net:.5},{push:.65,net:.62}];
 function sliceRead(d){const f=FOOL[lv],see=Math.random()<f.see+f.more*slice.heat;slice.heat=Math.min(3,slice.heat+1);op.fool=see?0:d.react+f.late;return see?d.react*.8:op.fool}
 // 看穿了就上网扑球或回放网；被骗到才勉强回球
 function sliceReply(p,tx,r){const h=HIT[lv],u=r/.999;if(!op.fool&&p.y>.95&&u<h.push)return{k:'drive',v:arc(p,tx,5.2,.03,.1)};if(p.z>-3.2&&u<(op.fool?.36:h.push+(1-h.push)*h.net))return{k:'net',v:arc(p,tx,1.2,.4,.12)};return null}
+/* ---------- 假放真推（PUSH 改成 false 就关掉） ----------
+   网前低球按住 Shift 再放网（鼠标右键或 K），手机按住“放网”往上滑：动作和放网一样，击球时一弹，把球推到后场。 */
+const PUSH=true,feint={heat:0,used:false};
+const pushable=k=>PUSH&&(!tut||tut.i===4)&&k==='net'&&!me.high&&!!me.plan&&me.plan.c.z<3.2;
+function pushShot(p,tx,q){const j=1-q;return arc(p,tx,-5.9+j*1.6,.34+j*.25,.03+j*.25)}
+// 对手先当成放网往前冲，慢半拍才回头追；用得越多越容易被看穿，真放几次网又会让他上当
+const LURE=[.12,.36,.57];
+function pushRead(d){const f=FOOL[lv],see=Math.random()<f.see+f.more*feint.heat;feint.heat=Math.min(3,feint.heat+1);op.fool=see?0:d.react+LURE[lv];return see?d.react*.8:op.fool+.1}
 const falls=()=>ball.tr&&ball.tr.peak>3&&ball.kind!=='smash';
 const tw=()=>LV[lv].ts*(me.high&&falls()?DROP:1); // 击球时机的宽松度，按真实时间保持不变
 function pace(dt){let k=1;
@@ -1017,7 +1025,7 @@ function planMe(){const tr=ball.tr,n=tr.pts.length;let pick=null,i;me.pend=null;
   if(!pick){me.plan=null;return}
   const c=V(...tr.pts[pick]);me.high=c.y>1.9;me.side=!(tut&&me.high)&&c.x<me.x-(me.high&&(auto||!manual)?.9:.25)?-1:1;
   me.plan={t:pick*DT,c,jh:0,jt:99};if(me.high)for(i=1;i<pick;i++){const a=tr.pts[i];if(a[1]<SY+.46&&a[1]<tr.pts[i-1][1]&&a[2]>0){me.plan.jt=i*DT-.316*(falls()?DROP:1);break}}spot()}
-function planOp(){const tr=ball.tr,d=LV[lv],n=tr.pts.length;let ok=null,last=null;const q=ball.q||0,r=ball.kind==='slice'?sliceRead(d):d.react*(ball.kind==='smash'?1+.3*q+(ball.jh||0)*.7:1);if(ball.kind!=='slice'){op.fool=0;slice.heat=Math.max(0,slice.heat-(ball.kind==='smash'?.5:.2))}
+function planOp(){const tr=ball.tr,d=LV[lv],n=tr.pts.length;let ok=null,last=null;const q=ball.q||0,r=ball.kind==='slice'?sliceRead(d):ball.kind==='push'?pushRead(d):d.react*(ball.kind==='smash'?1+.3*q+(ball.jh||0)*.7:1);if(ball.kind!=='push')feint.heat=Math.max(0,feint.heat-(ball.kind==='net'?.5:.2));if(ball.kind!=='slice'){if(ball.kind!=='push')op.fool=0;slice.heat=Math.max(0,slice.heat-(ball.kind==='smash'?.5:.2))}
   const out=Math.abs(tr.x)>W+.12||tr.z<-L-.12;
   if(tr.hit||(out&&Math.random()<.8)){op.plan={t:99,c:V(tr.x,1.2,Math.min(-1,tr.z)),ok:false};op.act=null;return}
   for(let i=1;i<n;i++){const a=tr.pts[i];if(a[2]>-.4||a[1]<.22||a[2]<-7.4)continue;last=i;const t=i*DT;if(a[1]>2.65||(tr.peak>3.3&&a[1]>2.55))continue;
@@ -1030,12 +1038,13 @@ function planOp(){const tr=ball.tr,d=LV[lv],n=tr.pts.length;let ok=null,last=nul
 function shot(kind,p,q,jh=0){const j=1-q,tx=clamp(aim,-1,1)*2.42+rnd(-.55,.55)*j;let v,name=kind;
   const bad=q<.5&&Math.random()<.22;
   if(kind==='slice'){v=sliceShot(p,tx,q)}
+  else if(kind==='push'){v=pushShot(p,tx,q)}
   else if(kind==='smash'&&p.y>1.75){v=flat(p,tx,p.z<2.8?-3.6:-4.9+jh*1.5,(p.z<2.8?46:53)+q*q*21+jh*30+rnd(-3,4));if(bad)v.y-=3}
   else if(kind==='smash'){name='drive';v=arc(p,tx,-5.4,.03,.08+j*.2);if(bad)v.y-=2}
   else if(kind==='net'){const rear=p.z>3;v=arc(p,tx,rear?-1.8-j:-.75-j*.9,p.y>2?-.12:.35,.03+j*.4);if(bad)v.multiplyScalar(.86)}
   else v=arc(p,tx,-6.15+j*1.3,p.y>2?.62:.95,.6);
   return{v,name}}
-function strike(kind,q){const pl=me.plan,D=pl.d,te=me.pend.e;if(sliceable(kind)&&ball.p.y>1.75&&me.pend.sl){kind='slice';slice.used=true;const a=Math.abs(te);q=a<.05?1:a<.1?.7:.3}me.pend=null;
+function strike(kind,q){const pl=me.plan,D=pl.d,te=me.pend.e;if(sliceable(kind)&&ball.p.y>1.75&&me.pend.sl){kind='slice';slice.used=true;const a=Math.abs(te);q=a<.05?1:a<.1?.7:.3}else if(pushable(kind)&&me.pend.sl){kind='push';feint.used=true;const a=Math.abs(te);q=a<.05?1:a<.1?.7:.3}me.pend=null;
   if(D>1.35){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(pl.c);burst(900,.12,.25);say('没够到');rescue();return}
   q=Math.min(q,D<.5?1:D<.9?.7:.4,pl.late?.7:1);me.x=mix(me.x,pl.x,.75);me.z=mix(me.z,pl.z,.75);
   const jh=me.jy>.05?pl.jh||0:0,p=ball.p.clone();const s=shot(kind,p,q,jh);ball.jh=jh;ball.kind=s.name;ball.q=q;launch(p,s.v,'me');
@@ -1044,9 +1053,10 @@ function strike(kind,q){const pl=me.plan,D=pl.d,te=me.pend.e;if(sliceable(kind)&
   if(s.name==='smash'){freeze=(q>.9?.075:.035)+(me.high&&me.side<0?.03:0);shake=calm?0:.4+q*.6;punch=calm?.2:q;whip=.28;flashT=1;flash.position.copy(p);puff(p,q>.9?14:6);trailPow=1;if(!auto){stat.top=Math.max(stat.top,kmh);try{navigator.vibrate&&navigator.vibrate(q>.9?35:15)}catch(e){}}
     say(jh>.2&&q>.6?(q>.9?'完美跳杀':'跳杀'):q>.9?'完美':q>.6?'漂亮':'蹭到了',kmh+' km/h')}
   else if(s.name==='slice'){freeze=q>.9?.03:.015;shake=calm?0:.12;punch=.15;whip=.2;trailPow=.4;puff(p,3);if(!auto)say(q>.6?'劈吊':'蹭到了',kmh+' km/h')}
+  else if(s.name==='push'){trailPow=.45;punch=.1;whip=.16;if(!auto)say(q>.6?'假放真推':'蹭到了')}
   else if(s.name==='net'){trailPow=.18;hush();whip=.1;if(q>.9){slow=.5;slowK=.55;say('贴网')}}
   else{trailPow=.45;whip=.12;if(q>.9)say(s.name==='drive'?'平抽':'好球')}
-  if(tut)graded(s.name,q,jh,te)}
+  if(tut)graded(s.name,q,te)}
 function tap(kind,at,sl){if(paused)return; // at：按下那一刻的球时间，轻点时按它算时机
   if(kind==='jump'){jump();return}
   if(phase==='serveMe'){if(wait>0||me.x*court<.15)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=ball.p.clone();me.side=1;me.high=false;const x=serveX()+rnd(-.2,.2);launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;serveSound();return}
@@ -1069,12 +1079,12 @@ function land(){if(tut){phase='point';wait=.7;server=1;burst(300,.06,.35);if(bal
   const t=ball.tr,mineHit=ball.by==='me',sv=rally===1&&!drill,inn=!t.hit&&(!sv||inServe(t))&&Math.abs(t.x)<=W+.03&&Math.abs(t.z)<=L+.03&&(mineHit?t.z<0:t.z>0);
   const w=(inn?mineHit:!mineHit)?0:1;burst(300,.06,.35);if(!auto){stat.rally=Math.max(stat.rally,rally)}
   phase='point';wait=drill?.9:1.5;server=drill?1:w;if(!drill)score[w]++;setCourt();
-  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='slice'?'劈吊得分！':ball.kind==='net'?'放网得分！':'得分'):sv?'对手发球失误':t.hit?'对手下网':'对手出界')}
+  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='slice'?'劈吊得分！':ball.kind==='push'?'推球得分！':ball.kind==='net'?'放网得分！':'得分'):sv?'对手发球失误':t.hit?'对手下网':'对手出界')}
   else{cheer(.16);say(sv&&mineHit?'发球失误':t.hit?'下网':mineHit?'出界':'丢分')}
   hud();const[a,b]=score,m=Math.max(a,b);if(!drill&&m>=11&&(Math.abs(a-b)>=2||m>=15))phase='over'}
 function next(){if(tut&&!onward())return;rally=0;op.plan=null;me.plan=null;ball.by='';if(server===0){phase='serveMe';wait=.35}else{phase='serveOp';wait=tut?2:1.1}}
 function serveOp(){phase='rally';rally=0;const p=V(op.x-.15,1.05,op.z+.55);ball.p.copy(p);op.c.copy(p);op.sw=0;op.act=Object.assign(op.act||{},{type:'serve',c:p.clone(),t:0,J:0,ux:0,uz:1});ball.kind='lift';trailPow=.3;const bad=!drill&&Math.random()<LV[lv].err*.6,x=court*(bad?rnd(2.9,3.2):rnd(.4,2.2));
-  if(tut){launch(p,arc(p,rnd(-.5,.7),4.7,1.02,.6),'op');serveSound(true);return}
+  if(tut){launch(p,tut.i===4?arc(p,rnd(-.4,.6),2.2,.5,.3):arc(p,rnd(-.5,.7),4.7,1.02,.6),'op');serveSound(true);return}
   launch(p,drill||Math.random()<.65?arc(p,x,rnd(4.2,5.9),1.02,.6):arc(p,x,2.4,.3,.14),'op');serveSound(true)}
 function hud(){$('s0').textContent=drill?stat.top||'0':score[0];$('s1').textContent=score[1];$('n0').textContent=drill?'最快 km/h':'你';for(const e of[$('s1'),$('n1'),$('score').children[2]])e.hidden=drill;$('n1').textContent=LOOK[venue].name;drawBig(drill?0:score[0],score[1],server);$('n0').className=server===0?'on':'';$('n1').className=server===1?'on':''}
 let tipOld='';function tip(t){if(t!==tipOld){tipOld=t;$('tip').textContent=t;$('tip').hidden=!t}}
@@ -1094,7 +1104,7 @@ function step(dt){let od=dt;
   if(phase==='serveOp'){ball.p.set(op.x+.06,1.1,op.z+.46);ball.v.set(0,-1,.12)}
   me.cool=Math.max(0,me.cool-dt);wait-=dt;
   // 对手
-  const d=LV[lv];if(phase==='rally'&&ball.by==='me'&&op.plan){const c=op.plan.c;op.c.copy(c);if(op.fool&&ball.t<op.fool)toward(op,op.x,Math.max(-4.6,op.z-.5),ball.t>d.react*.6?1.1:0,od);else if(ball.t>d.react*.8&&op.plan.t<90&&op.act)toward(op,op.act.sx,op.act.sz,d.spd*1.05,od);else toward(op,op.x,op.z,0,od);if(op.plan.ok&&ball.t>=op.plan.t)opHit()}
+  const d=LV[lv];if(phase==='rally'&&ball.by==='me'&&op.plan){const c=op.plan.c;op.c.copy(c);if(op.fool&&ball.t<op.fool&&ball.kind==='push')toward(op,op.x,Math.min(-1.4,op.z+1.2),ball.t>d.react*.6?2:0,od);else if(op.fool&&ball.t<op.fool)toward(op,op.x,Math.max(-4.6,op.z-.5),ball.t>d.react*.6?1.1:0,od);else if(ball.t>d.react*.8&&op.plan.t<90&&op.act)toward(op,op.act.sx,op.act.sz,d.spd*1.05,od);else toward(op,op.x,op.z,0,od);if(op.plan.ok&&ball.t>=op.plan.t)opHit()}
   else if(serving())toward(op,-court*(server===1?.55:1.25),server===1?-2.6:-3.5,3.4,dt);
   else toward(op,0,-3.5,op.sw<.16?.4:phase==='rally'?d.spd*.8:2.2,od); // 先站稳，再回中
   // 自己
@@ -1253,9 +1263,9 @@ function tick(real){
     ring.style.opacity=s.z<1?clamp((.8-l)*4,far?.5:0,1):0;ring.style.borderColor=far?'#9aa3b5':a<.065?'#ff5a36':a<.125?'#ffd166':'#fff';ring.style.transform=`translate(${X}px,${Y}px) scale(${1+clamp(e,0,.7)*4.2})`;
     arrow.style.opacity=far?1:0;if(far)arrow.style.transform=`translate(${X-innerWidth/2}px,${Y-innerHeight/2}px) rotate(${Math.atan2(me.plan.x-me.x,me.z-me.plan.z)}rad)`;
     jcue.style.transform=`translate(${X+46}px,${Y-15}px)`}else{ring.style.opacity=0;arrow.style.opacity=0}
-  const jn=inc&&manual&&me.high&&!me.plan.jh&&me.jy===0&&!(tut&&tut.i<3)?ball.t-me.plan.jt:9,ju=jn>-.1&&jn<.1;jcue.style.opacity=ju&&!me.pend?1:0;jb.classList.toggle('cue',ju);jb.hidden=!manual||!!tut&&tut.i<3;beam.position.set(SPOT[0],1.2,SPOT[1]);
-  const b=$('pad').children,n=inc&&!me.high?'平抽':hold&&hold.sl&&sliceable(hold.b.dataset.k)?'劈吊':'杀球';if(b[0].firstElementChild.textContent!==n)b[0].firstElementChild.textContent=n;const m=inc&&me.high?'吊球':'放网';if(b[2].firstElementChild.textContent!==m)b[2].firstElementChild.textContent=m;
-  tip(tut?'':phase==='serveMe'?touch?'你发球：按住“放网”发短球、“高球”发高球，左右滑选落点，松手发出':'你发球：放网键发短球，其他键发高球':SLICE&&!slice.used&&phase==='rally'&&!drill&&rally<6&&(score[0]+score[1]===2||score[0]+score[1]===3)?touch?'劈吊：按住“杀球”往下滑，再松手':src==='mouse'?'假动作劈吊：按住 Shift 再按左键':'假动作劈吊：Shift + J':touch&&phase==='rally'&&!drill&&score[0]+score[1]===1&&rally<6?'按住击球键左右滑，松手就往那边打':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
+  const jn=inc&&manual&&me.high&&!me.plan.jh&&me.jy===0&&!tut?ball.t-me.plan.jt:9,ju=jn>-.1&&jn<.1;jcue.style.opacity=ju&&!me.pend?1:0;jb.classList.toggle('cue',ju);jb.hidden=!manual||!!tut;beam.position.set(SPOT[0],1.2,SPOT[1]);
+  const b=$('pad').children,n=inc&&!me.high?'平抽':hold&&hold.sl&&sliceable(hold.b.dataset.k)?'劈吊':'杀球';if(b[0].firstElementChild.textContent!==n)b[0].firstElementChild.textContent=n;const m=inc&&me.high?'吊球':hold&&hold.sl&&pushable(hold.b.dataset.k)?'推球':'放网';if(b[2].firstElementChild.textContent!==m)b[2].firstElementChild.textContent=m;
+  tip(tut?'':phase==='serveMe'?touch?'你发球：按住“放网”发短球、“高球”发高球，左右滑选落点，松手发出':'你发球：放网键发短球，其他键发高球':SLICE&&!slice.used&&phase==='rally'&&!drill&&rally<6&&(score[0]+score[1]===2||score[0]+score[1]===3)?touch?'劈吊：按住“杀球”往下滑，再松手':src==='mouse'?'假动作劈吊：按住 Shift 再按左键':'假动作劈吊：Shift + J':PUSH&&!feint.used&&phase==='rally'&&!drill&&rally<6&&(score[0]+score[1]===4||score[0]+score[1]===5)?touch?'网前假放真推：按住“放网”往上滑，再松手':src==='mouse'?'网前假放真推：按住 Shift 再按右键':'网前假放真推：Shift + K':touch&&phase==='rally'&&!drill&&score[0]+score[1]===1&&rally<6?'按住击球键左右滑，松手就往那边打':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
 function place(){bird.position.copy(ball.p);const d=ball.p.distanceTo(cam.position),s=phase==='serveOp'?1.25:Math.max(phase==='serveMe'?1.1:SV.out<.2?1.1+SV.out*.75:1.25,d*.24);bird.scale.setScalar(s);if(ball.v.lengthSq()>1e-9){q0.setFromUnitVectors(UP,tmp.copy(ball.v).normalize());bird.quaternion.slerp(q0,.5)}
   halo.position.copy(ball.p);halo.scale.setScalar(.05*d+.04);meS.position.set(me.x,.012,me.z);birdS.position.set(ball.p.x,.014,ball.p.z);birdS.material.opacity=clamp(1.1-ball.p.y*.12,.35,1);
   mark.visible=!auto&&(phase==='rally'||phase==='serveMe');zone.visible=!auto&&!drill&&(phase==='serveMe'||phase==='serveOp');if(zone.visible){const k=phase==='serveMe'?-1:1;zone.position.set(k*court*1.295,.015,k*4.34)}goal.visible=!auto&&manual&&phase==='rally'&&ball.by==='op'&&!!me.plan;if(goal.visible)goal.position.set(me.plan.x,.02,me.plan.z);mark.position.x=phase==='serveMe'?serveX():aim*2.42;drawTrail(ball.p)}
@@ -1266,7 +1276,7 @@ function fx(dt){trailPow*=Math.exp(-dt*(ball.kind==='smash'?1.6:.6));flashT=Math
 function start(d,l){if(!l)unlearn();sound();stick.hidden=!manual;drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;court=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();grab();document.activeElement&&document.activeElement.blur()}
 function record(){best.top=Math.max(best.top,stat.top);best.rally=Math.max(best.rally,stat.rally);try{localStorage.setItem('luoyu',JSON.stringify(best))}catch(e){}showBest()}
 function showBest(){$('best').textContent=best.top?`你的纪录：最快杀球 ${best.top} km/h，最长 ${best.rally} 拍`:''}
-function menu(t,p){record();unlearn();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;grab();ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
+function menu(t,p){if(!tut)record();unlearn();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;grab();ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
 function finish(){const w=score[0]>score[1];if(w)party();crowdU.c.value=1;menu(w?'赢了':'再来',`${score[0]} : ${score[1]}，最快杀球 ${stat.top} km/h，最长一回合 ${stat.rally} 拍。`);score=[0,0];next()}
 // 打球时隐藏并锁住鼠标，暂停和回到菜单时放开；浏览器不允许锁定时，只隐藏指针
 let esc=0;const locked=()=>document.pointerLockElement===cv;
@@ -1289,7 +1299,7 @@ for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.prevent
 const face=()=>{const c=hold.b.classList;c.toggle('l',aim<-.12);c.toggle('r',aim>.12);hold.b.firstElementChild.style.transform=`translateX(${aim*4}px)`};
 function drop(){if(!hold)return;hold.b.classList.remove('held','l','r');hold.b.firstElementChild.style.transform='';hold=null}
 function fire(){const h=hold;drop();tap(h.b.dataset.k,Math.abs(h.dx)<12&&Math.abs(h.dy)<14&&(ball.t-h.at)/tw()<.18&&h.plan&&h.plan===me.plan?h.at:undefined,h.sl)}
-addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id)return;hold.dx=e.clientX-hold.x;hold.dy=e.clientY-hold.y;hold.sl=pulled(hold.dx/60,hold.dy/60);const a=Math.max(0,Math.abs(hold.dx)-8)/52;aim=Math.sign(hold.dx)*Math.min(1,a);face()});
+addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id)return;hold.dx=e.clientX-hold.x;hold.dy=e.clientY-hold.y;hold.sl=pulled(hold.dx/60,(hold.b.dataset.k==='net'?-1:1)*hold.dy/60);const a=Math.max(0,Math.abs(hold.dx)-8)/52;aim=Math.sign(hold.dx)*Math.min(1,a);face()});
 addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)fire()});
 addEventListener('pointercancel',e=>{if(hold&&e.pointerId===hold.id)hold.sl?fire():drop()}); // 滑到屏幕底部被系统打断，也照样打出去
 const KEY={KeyJ:'smash',Space:'jump',KeyK:'net',KeyL:'lift'},dn={};
