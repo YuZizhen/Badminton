@@ -71,16 +71,22 @@ body.play.mouse #pad{pointer-events:none}
 </div>
 
 <style>
-#pz{position:fixed;inset:0;display:grid;place-items:center;background:#070a12b3}
-#pz>div{width:min(300px,86vw);display:grid;gap:10px;text-align:center}
-#pz h2{margin:0 0 8px;font-size:40px;line-height:1.1;font-weight:900}
-#pz button{min-height:54px;border-radius:8px;background:#ffffff1f;font-weight:700;font-size:17px}
-#pz #go{background:var(--hot);color:#1c0500}
-#pz p{margin:4px 0 0;font-size:14px}
-@media(pointer:coarse){#pz p{display:none}}
-@media(orientation:landscape) and (max-height:520px){#pz h2{font-size:30px;margin:0 0 4px}#pz button{min-height:50px}}
+:is(#pz,#set){position:fixed;inset:0;display:grid;place-items:center;background:#070a12b3}
+:is(#pz,#set)>div{width:min(300px,86vw);display:grid;gap:10px;text-align:center}
+:is(#pz,#set) h2{margin:0 0 8px;font-size:40px;line-height:1.1;font-weight:900}
+:is(#pz,#set) button{min-height:54px;border-radius:8px;background:#ffffff1f;font-weight:700;font-size:17px}
+:is(#pz,#set) :is(#go,#ok){background:var(--hot);color:#1c0500}
+:is(#pz,#set) p{margin:4px 0 0;font-size:14px}
+@media(pointer:coarse){:is(#pz,#set) p{display:none}}
+@media(orientation:landscape) and (max-height:520px){:is(#pz,#set) h2{font-size:30px;margin:0 0 4px}:is(#pz,#set) button{min-height:50px}}
+#set{z-index:5;background:#070a12eb}
+#opts{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;font-size:16px}
+#opts .seg{margin:0}:is(#pz,#set) #opts button{min-height:46px;font-size:16px;padding:0 6px}:is(#pz,#set) #opts button[aria-pressed=true]{background:#f4f7f2;color:#0a0e18}
+#gear{position:fixed;top:calc(16px + var(--st));right:calc(16px + var(--sr));min-height:44px;padding:0 18px;border-radius:8px;background:#070a12b3;font-weight:700;font-size:16px}
+@media(orientation:landscape) and (max-height:520px){#gear{top:auto;bottom:calc(14px + var(--sb))}}
 </style>
-<div id="pz" role="dialog" aria-label="暂停" hidden><div><h2>暂停</h2><button id="go">继续</button><button id="mute2">声音：开</button><button id="quit">返回主界面</button><p>按 Esc 也可以继续</p></div></div>
+<div id="pz" role="dialog" aria-label="暂停" hidden><div><h2>暂停</h2><button id="go">继续</button><div id="opts"><b>画质</b><div id="gq" class="seg" role="group" aria-label="画质"><button data-q="1" aria-pressed="true">精致画质</button><button data-q="0" aria-pressed="false">流畅优先</button></div><b>声音</b><div id="snd" class="seg" role="group" aria-label="声音"><button data-m="0" aria-pressed="true">开</button><button data-m="1" aria-pressed="false">关</button></div></div><button id="quit">返回主界面</button><p>按 Esc 也可以继续</p></div></div>
+<div id="set" role="dialog" aria-label="设置" hidden><div><h2>设置</h2><button id="ok">完成</button></div></div>
 
 <style>
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(18px,5vw,60px);background:linear-gradient(90deg,#070a12e6,#070a1299 45%,#070a1200 80%);overflow:auto;touch-action:auto}
@@ -100,7 +106,7 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
 @media(pointer:coarse){#menu .pc{display:none}#menu .tc{display:block}}
 @media(orientation:portrait) and (max-width:600px){#menu{padding:20px 20px calc(20px + var(--sb));background:linear-gradient(0deg,#070a12f2,#070a12d9 50%,#070a1200 78%)}}
 /* 手机横屏：左边标题和说明，右边按钮，一屏放完 */
-@media(orientation:landscape) and (max-height:520px){#menu{padding:14px calc(24px + var(--sr)) calc(14px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(90deg,#070a12e6,#070a12b3)}#menu>div{width:100%;max-width:860px;margin:auto;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto auto 1fr;column-gap:32px}#menu h1{grid-area:1/1;font-size:clamp(44px,17vh,68px);margin:0 0 6px}#menu #mp{grid-area:2/1/4/2;margin:0 0 10px;font-size:15px}#menu ul{grid-area:4/1;font-size:14px}#vs{grid-area:4/1;align-self:start}#menu ul{grid-area:5/1}#lv{grid-area:1/2;align-self:end}#rn{grid-area:2/2}#gq{grid-area:3/2}.acts{grid-area:4/2/6/3;margin:0;align-items:start}}
+@media(orientation:landscape) and (max-height:520px){#menu{padding:14px calc(24px + var(--sr)) calc(14px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(90deg,#070a12e6,#070a12b3)}#menu>div{width:100%;max-width:860px;margin:auto;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto auto 1fr;column-gap:32px}#menu h1{grid-area:1/1;font-size:clamp(44px,17vh,68px);margin:0 0 6px}#menu #mp{grid-area:2/1/4/2;margin:0 0 10px;font-size:15px}#menu ul{grid-area:4/1;font-size:14px}#vs{grid-area:4/1;align-self:start}#menu ul{grid-area:5/1}#lv{grid-area:1/2;align-self:end}#rn{grid-area:2/2}.acts{grid-area:3/2/6/3;margin:0;align-items:start}}
 </style>
 <div id="menu"><div>
   <h1 id="mt">落羽</h1>
@@ -108,10 +114,9 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
   <div id="lv" role="group" aria-label="难度"><button data-l="0" aria-pressed="true">新手</button><button data-l="1" aria-pressed="false">球馆高手</button><button data-l="2" aria-pressed="false">职业</button></div>
   <p id="vs"></p>
   <div id="rn" class="seg" role="group" aria-label="跑位方式"><button data-r="1" aria-pressed="true">自己跑位</button><button data-r="0" aria-pressed="false">自动跑位</button></div>
-  <div id="gq" class="seg" role="group" aria-label="画质"><button data-q="1" aria-pressed="true">精致画质</button><button data-q="0" aria-pressed="false">流畅优先</button></div>
   <div class="acts"><button id="play">开始比赛</button><button id="drill">只练杀球</button><button id="learn">新手教学</button></div>
   <ul><li class="pc">电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li class="pc">鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li class="tc">左手推摇杆跑位；右手按住杀球、放网或高球，左右滑选方向，光圈变红时松手</li><li id="best"></li></ul>
-</div></div>
+</div><button id="gear">设置</button></div>
 
 <script src="three.min.js"></script>
 <script>
@@ -302,7 +307,7 @@ function openHand(p,skin,k=1,curl=.35){const g=new THREE.Group();p.add(g);g.scal
   add(loft([[-.045,.024,.018],[-.02,.031,.0175],[.015,.04,.0155],[.035,.0405,.0135],[.046,.034,.009]],20),skin,0,0,0,g);
   [[-.03,.036,-.14,.86],[-.0105,.042,-.04,1],[.01,.041,.05,.95],[.029,.033,.16,.76]].forEach(([x,y,r,s])=>{const a=new THREE.Group();a.position.set(x,y,0);a.rotation.set(-curl*.5,0,-r);g.add(a);add(fg(.0095,.046*s),skin,0,0,0,a);add(ball3(.0092,10),skin,0,.036*s,0,a);const b=new THREE.Group();b.position.y=.036*s;b.rotation.x=-curl;a.add(b);add(fg(.0088,.042*s),skin,0,0,0,b)});
   const t=new THREE.Group();t.position.set(-.03,-.016,-.004);t.rotation.set(-.35,0,.78);g.add(t);add(fg(.0125,.05),skin,0,0,0,t);const u=new THREE.Group();u.position.y=.038;u.rotation.set(-.1,0,-.3);t.add(u);add(fg(.0108,.04),skin,0,0,0,u);g.traverse(o=>o.castShadow=true);return g}
-// 坐着的人（裁判、司线、教练）
+// 坐着的人（主裁判）
 function seated(p,L,x,y,z,ry,watch=0){const h=human(p,L);h.g.position.set(x,y,z);h.g.rotation.y=ry;const hip=V(0,.12,0),c=V(0,.62,.02);h.hip.position.copy(hip);h.torso.position.copy(hip);h.torso.rotation.x=.04;const hd=V(0,.81,.05);span(h.neck,c,hd);h.head.position.copy(hd);h.head.rotation.y=watch;
   h.legs.forEach((g,i)=>{const s=i?1:-1,a=V(s*.09,.08,.03),n=V(s*.12,.1,.46),f=V(s*.12,-.36,.46);span(g.a,a,n);span(g.b,n,f);g.k.position.copy(n);g.f.position.set(s*.12,-.39,.51)});
   h.arms.forEach((g,i)=>{const s=i?1:-1,a=V(s*.19,.55,0),n=V(s*.25,.3,.1),b=V(s*.12,.18,.34);span(g.a,a,n);span(g.b,n,b);g.s.position.copy(a);g.e.position.copy(n);const m=i?h.lh:add(ball3(.038,10),h.skin,0,0,0,h.g);m.position.copy(b);m.rotation.set(1.7,0,0)});h.wrist.visible=false;h.g.remove(h.wrist);return h}
@@ -352,7 +357,6 @@ function umpire(p,x,cm,L,watch){const s=new THREE.Group(),m=gloss(cm),d=M(0x2024
   for(let i=0;i<4;i++)for(const b of[-1,1])add(box(.66-i*.05,.03,.05),m,x,.3+i*.34,b*(.36-i*.035),s);for(const a of[-1,1])add(box(.03,.03,.66),m,x+a*.36,.5,0,s);
   add(box(.56,.07,.52),d,x,1.6,0,s);const k=Math.sign(-x);add(box(.05,.55,.5),d,x-k*.27,1.9,0,s);add(box(.34,.03,.55),m,x+k*.5,1.18,0,s);for(const b of[-1,1])add(box(.42,.03,.04),m,x,1.83,b*.29,s);add(box(.28,.02,.2),M(0xf4f1e8),x+k*.2,1.86,.12,s).rotation.z=k*.2;
   seated(s,L||OFFICIAL,x-k*.05,1.58,0,k*Math.PI/2,watch||0);bake(s,p)}
-function judge(p,x,z,ry,L){const s=new THREE.Group(),d=M(0x20242c),c=new THREE.Group();c.position.set(x,0,z);c.rotation.y=ry;s.add(c);add(box(.46,.05,.44),d,0,.44,.02,c);add(box(.46,.42,.04),d,0,.75,-.2,c);for(const a of[-.2,.2])for(const b of[-.17,.2])add(cyl(.015,.015,.43,6),d,a,.215,b,c);seated(c,L||OFFICIAL,0,.46,-.02,0);bake(s,p)}
 let bigC=null; // 大屏：每得一分重画
 const EVENT=['晨风羽毛球馆 友谊赛','落羽公开赛 半决赛','落羽杯 总决赛'];
 function bigScreen(p,w,h,x,y,z,k,ry=0){if(!bigC){bigC=tex(1024,512,()=>{})}const m=new THREE.MeshBasicMaterial({map:bigC,fog:false});m.color.setScalar(k);const f=M(0x0a0c12);const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;p.add(g);add(box(w+.3,h+.3,.3),f,0,0,-.4,g);add(new THREE.PlaneGeometry(w,h),m,0,0,0,g)}
@@ -374,16 +378,16 @@ const VENUE=[
    bake(s,p);const pp=[];for(const x of[-7,-2.4,2.4,7])for(let i=0;i<4;i++)if(Math.random()<.85)pp.push({x:x-1.1+i*.72+rnd(-.08,.08),y:.42,z:-11.7,r:rnd(-.3,.3)});people(p,pp,[0xd8472e,0xf2f2ee,0x2a6fd0,0xf0b429,0x3b3f4a,0x5aa877]);
    const pts=[];for(const x of[-5.3,5.3])for(let z=-10;z<9;z+=2.6)pts.push([x,8.6,z]);inst(p,box(.3,.06,1.7),lit(0xfff4dc,2.2,{fog:false}),pts.map(a=>({x:a[0],y:a[1],z:a[2]})));inst(p,box(.42,.1,1.8),M(0xe8e8e2),pts.map(a=>({x:a[0],y:a[1]+.08,z:a[2]})));inst(p,box(.02,1.6,.02),M(0x888888),pts.map(a=>({x:a[0],y:a[1]+.9,z:a[2]})));
    bigScreen(p,2.6,1.3,9.6,3.1,-12.75,1);umpire(p,-4.3,0x2f8f5f,{...OFFICIAL,a:'#d9dde2',b:'#2f8f5f',style:0,c:'#d9dde2'})}},
- {bg:0x0b1220,fog:[22,60],exp:.95,hemi:[0xe6efff,0x2f5f6a,.42],sun:[0xffffff,.8],rim:[0x9fc4ff,.35],env:[.12,[0xf4f8ff,12],0x2a4a80],build(p){dim=.4; // 公开赛：满座体育馆
+ {bg:0x0b1220,fog:[22,60],exp:.95,hemi:[0xe6efff,0x2f5f6a,.42],sun:[0xffffff,.8],rim:[0x9fc4ff,.35],env:[.12,[0xf4f8ff,12],0x2a4a80],build(p){dim=.4; // 公开赛：体育馆，看台坐了一半左右
    const f=add(new THREE.PlaneGeometry(50,50),M(0x0f3f8c,{roughness:.72,roughnessMap:scuffT}),0,-.012,0,p);f.rotation.x=-Math.PI/2;f.receiveShadow=true;
    const c=add(new THREE.PlaneGeometry(10,18),new THREE.MeshStandardMaterial({map:courtT(['#0f3f8c','#177352'],['落羽','#ffffff2e']),roughness:.72,roughnessMap:scuffT}),0,0,0,p);c.rotation.x=-Math.PI/2;c.receiveShadow=true;netSet(p,0xf0b429,0x1b2f6e);
    const D=[7.6,11],t=boardT(['#1746c4','#0a2370'],'#fff',['落羽公开赛','球不落地','FALLING FEATHER','全力以赴'],'#5fe3ff');boards(p,D,.02,.95,t,1.25,.28);anim.push([1,dt=>t.offset.x=(t.offset.x+dt*.012)%1]);
    const s=new THREE.Group();add(box(2*D[0]+.4,1.75,.3),M(0x101c3c),0,.87,-D[1]-.2,s);for(const k of[-1,1])add(box(.3,1.75,D[1]+9),M(0x101c3c),k*(D[0]+.2),.87,(9-D[1])/2,s);bake(s,p);
-   bowl(p,[D[0]+.4,D[1]+.4],{rows:11,rise:.46,y:1.75,seat:[0x2456b8,0x2456b8,0x1d469a],step:0x2a3245,fill:.82,cloth:[0xb9c4d8,0x36508c,0xb54a40,0xe5ddc8,0x2d3f66,0x6d7488,0xe09a3a,0x3f7f6a]});
+   bowl(p,[D[0]+.4,D[1]+.4],{rows:11,rise:.46,y:1.75,seat:[0x2456b8,0x2456b8,0x1d469a],step:0x2a3245,fill:.45,cloth:[0xb9c4d8,0x36508c,0xb54a40,0xe5ddc8,0x2d3f66,0x6d7488,0xe09a3a,0x3f7f6a]});
    const g=new THREE.Group(),m=M(0x2a3242);for(const z of[-9.5,-3.5,2.5])truss(g,-16,z,16,z,11.4,m);for(const x of[-6,6])truss(g,x,-16,x,9,11,m);bake(g,p);
    const pts=[];for(let z=-10;z<8;z+=1.5)for(const x of[-6,6])pts.push([x,10.8,z]);for(let x=-4.5;x<5;x+=1.5)pts.push([x,11.2,-9.5]);lampRow(p,pts,1.6,0xf2f7ff,3);
    add(box(60,14,.3),M(0x111a30),0,8,-24,p);bigScreen(p,8,4,0,10,-21.5,1.15);for(const k of[-1,1]){const h=new THREE.Group();h.position.x=k*9.5;p.add(h);flagRow(h,3,-20.6,10,[['#1746c4','#fff'],['#f4f7ff','#1746c4'],['#0a2370','#5fe3ff']])};
-   umpire(p,-4.3,0xf0b429);judge(p,4.5,-6.7,-Math.PI/2);judge(p,-4.5,-6.7,Math.PI/2)}},
+   umpire(p,-4.3,0xf0b429)}},
  {bg:0x05040a,fog:[26,75],exp:1,hemi:[0xffeedd,0x3a1420,.26],sun:[0xfff6ea,.95],rim:[0xffb87a,.5],env:[.03,[0xfff2e0,18],0x4a1020],build(p){dim=.32; // 总决赛：双层看台、环形屏、光束
    const f=add(new THREE.PlaneGeometry(56,56),M(0x2a0a14,{roughness:.6,roughnessMap:scuffT}),0,-.012,0,p);f.rotation.x=-Math.PI/2;f.receiveShadow=true;
    const c=add(new THREE.PlaneGeometry(10,18),new THREE.MeshStandardMaterial({map:courtT(['#2f0c18','#0b6650'],['落羽杯','#e8c06650']),roughness:.66,roughnessMap:scuffT}),0,0,0,p);c.rotation.x=-Math.PI/2;c.receiveShadow=true;netSet(p,0xe2b654,0x15151c);
@@ -400,7 +404,7 @@ const VENUE=[
    add(box(70,24,.3),M(0x0d070d),0,12,-32,p);bigScreen(p,10,5,0,11.9,-20.6,1.5);
    // 奖杯
    const q=new THREE.Group(),go=gloss(0xe8b84a,{metalness:1,roughness:.2}),ped=gloss(0x17131a);q.position.set(4.9,0,-8.9);add(cyl(.36,.4,.8,8),ped,0,.4,0,q);add(cyl(.38,.38,.03,8),go,0,.81,0,q);add(lathe(smooth([[0,.14],[.04,.14],[.07,.05],[.2,.03],[.26,.06],[.34,.14],[.5,.19],[.62,.21]]),24),gloss(0xe8b84a,{metalness:1,roughness:.2,side:2}),0,.83,0,q);for(const k of[-1,1]){const h=add(new THREE.TorusGeometry(.11,.014,8,20,Math.PI*1.1),go,k*.19,1.27,0,q);h.rotation.z=k>0?-Math.PI*.55:Math.PI*.45}add(cyl(.004,.05,.17,8),go,0,1.5,0,q);bake(q,p);const tg=glow(1.1,.16,C(0xffd070));tg.position.set(4.9,1.3,-8.8);p.add(tg);
-   umpire(p,-4.4,0xe2b654);judge(p,4.7,0,-Math.PI/2);judge(p,4.7,-6.7,-Math.PI/2);judge(p,-4.7,-6.7,Math.PI/2);judge(p,-2.6,-9.6,0);judge(p,2.6,-9.6,0)}}];
+   umpire(p,-4.4,0xe2b654)}}];
 let venue=0;const built=[],pm=new THREE.PMREMGenerator(ren);
 function envOf([amb,[lc,lk],wall]){const s=new THREE.Scene(),r=new THREE.Mesh(box(24,12,30),new THREE.MeshBasicMaterial({color:C(wall).multiplyScalar(.5+amb),side:1}));r.position.y=5;s.add(r);const f=new THREE.Mesh(box(24,.1,30),lit(0x1f7a5c,.35));f.position.y=-.9;s.add(f);const l=lit(lc,lk);for(const x of[-6,6])for(let z=-12;z<13;z+=2.5){const o=new THREE.Mesh(box(.9,.1,1.3),l);o.position.set(x,9,z);s.add(o)}for(let x=-4;x<5;x+=2){const o=new THREE.Mesh(box(1.2,.1,.6),l);o.position.set(x,9,-11);s.add(o)}
   const a=new THREE.Mesh(box(24,2,.1),lit(0xffffff,.8+amb*2));a.position.set(0,.6,-14);s.add(a);return pm.fromScene(s,.03).texture}
@@ -772,11 +776,14 @@ function grab(){const on=!auto&&!paused;document.body.classList.toggle('play',on
 document.addEventListener('pointerlockchange',()=>{if(locked()&&(auto||paused)){document.exitPointerLock();return}if(!locked()&&!auto&&!paused){esc=performance.now();$('pause').click()}});
 for(const n of['pointerdown','pointermove'])addEventListener(n,e=>document.body.classList.toggle('mouse',e.pointerType==='mouse'),true);
 let resume=null;
-function pause(v){if(auto)return;drop();paused=v;grab();$('pz').hidden=!v;}
+function pause(v){if(auto)return;if(v)$('quit').before($('opts'));drop();paused=v;grab();$('pz').hidden=!v;}
 $('play').onclick=()=>seen?start(false):learn();$('learn').onclick=learn;$('skip').onclick=()=>{if(tut)start(false)};$('drill').onclick=()=>start(true);
 $('pause').onclick=()=>pause(!paused);$('go').onclick=()=>pause(false);
 const quit=$('quit');quit.onclick=()=>{paused=false;$('pz').hidden=true;menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
-$('mute2').onclick=()=>{muted=!muted;if(ac)out.gain.value=muted?0:.8;$('mute2').textContent=muted?'声音：关':'声音：开'};
+function mute(v){muted=v;if(ac)out.gain.value=v?0:.8;for(const x of $('snd').children)x.setAttribute('aria-pressed',(x.dataset.m==='1')===v)}
+for(const b of $('snd').children)b.onclick=()=>mute(b.dataset.m==='1');
+function settings(v){if(v)$('ok').before($('opts'));$('set').hidden=!v;$('menu').inert=v;$(v?'ok':'gear').focus()} // 首页和暂停界面共用同一组选项（opts），打开哪边就放到哪边
+$('gear').onclick=()=>settings(true);$('ok').onclick=()=>settings(false);$('set').onclick=e=>{if(e.target===$('set'))settings(false)};
 $('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;lv=+b.dataset.l;setVenue(lv);showVs();drawBig(0,0,-1);for(const x of $('lv').children)x.setAttribute('aria-pressed',x===b)};
 for(const b of $('rn').children)b.onclick=()=>{manual=b.dataset.r==='1';for(const x of $('rn').children)x.setAttribute('aria-pressed',x===b)};
 for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType==='mouse'||b.dataset.k==='jump'){tap(b.dataset.k);return}if(auto||paused)return;drop();src='touch';aim=0;hold={b,id:e.pointerId,x:e.clientX,at:ball.t,plan:me.plan,dx:0};b.classList.add('held')});b.addEventListener('click',e=>{if(e.detail===0)tap(b.dataset.k)})}
@@ -788,7 +795,7 @@ addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id)return;hold.d
 addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)fire()});
 addEventListener('pointercancel',e=>{if(hold&&e.pointerId===hold.id)drop()});
 const KEY={KeyJ:'smash',Space:'jump',KeyK:'net',KeyL:'lift'},dn={};
-addEventListener('keydown',e=>{if(auto)return;if(tut&&!paused&&e.code==='Enter'){e.preventDefault();start(false);return}if(e.code==='Escape'){if(performance.now()-esc>300)$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
+addEventListener('keydown',e=>{if(e.code==='Escape'&&!$('set').hidden){settings(false);return}if(auto)return;if(tut&&!paused&&e.code==='Enter'){e.preventDefault();start(false);return}if(e.code==='Escape'){if(performance.now()-esc>300)$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
   if(KEY[e.code]&&!(e.code==='Space'&&e.target.tagName==='BUTTON')){e.preventDefault();if(!e.repeat){if(e.code!=='Space'&&!(src==='mouse'&&still<.5))src='key';tap(KEY[e.code])}}dn[e.code]=1;ka()});
 addEventListener('keyup',e=>{delete dn[e.code];ka()});
 const ka=()=>{dir.x=(dn.KeyD||dn.ArrowRight?1:0)-(dn.KeyA||dn.ArrowLeft?1:0);dir.z=(dn.KeyS||dn.ArrowDown?1:0)-(dn.KeyW||dn.ArrowUp?1:0)};
