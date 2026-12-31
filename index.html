@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>落羽</title>
+<meta name="claude:search" content="第一人称 3D 羽毛球游戏。玩家用键盘、鼠标或触屏自己跑位、起跳，选择杀球、放网、挑高球，踩准时机击球，和电脑对手打 11 分制比赛或练习杀球。夜场球馆画面，抬头追球、挥拍拖影。First-person badminton game.">
+<style>
+:root{--ink:#f4f7f2;--court:#1f7a5c;--hot:#ff5a36;--deep:#070a12}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--deep);color:var(--ink);font:16px/1.5 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+</style></head><body>
+<canvas id="gl" aria-label="羽毛球场"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#score{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#070a12cc;border-radius:8px;padding:4px 16px;font-size:15px;white-space:nowrap}
+#score b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+#score .on{color:#ffd166}
+#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:auto}
+#top button{background:#070a12cc;border-radius:8px;padding:0 12px;font-size:14px}
+#call{position:absolute;left:0;right:0;top:36%;text-align:center;font-weight:900;font-size:clamp(30px,6vw,52px);line-height:1.1;text-shadow:0 2px 16px #000;opacity:0}
+#call small{display:block;font-size:17px;font-weight:600;margin-top:6px}
+#call.go{animation:pop .95s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(1.5)}10%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+#ring{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px;border:3px solid #fff;border-radius:50%;opacity:0}
+#arrow{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#arrow::before{content:"";position:absolute;left:-15px;top:-72px;border:15px solid transparent;border-top:0;border-bottom:24px solid #ffd166}
+#jcue{position:absolute;left:0;top:0;font-weight:900;font-size:30px;line-height:1;color:#5fe3ff;text-shadow:0 0 10px #000;opacity:0}
+#stick{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #ffffff66;background:#070a1255}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa}
+#tip{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#070a12cc;border-radius:8px;padding:8px 14px;font-size:15px;width:max-content;max-width:92vw;text-align:center}
+#pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:22px;display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
+#pad button{width:76px;height:76px;border-radius:50%;background:#0c1322d9;border:2px solid #ffffff55;font-weight:700;font-size:17px;line-height:1.2;padding:0}
+#pad button:first-child{width:92px;height:92px;background:var(--hot);border-color:#fff;color:#1c0500;font-size:21px}
+#pad button.cue{background:#5fe3ff;color:#06222a;border-color:#fff}
+#pad button:active{transform:scale(.93)}
+#pad small{display:block;font-size:13px;font-weight:500}
+@media(max-width:600px){#score{left:12px;transform:none;gap:8px;padding:4px 10px;font-size:13px}#score b{font-size:24px}#top button{padding:0 10px}}
+@media(pointer:coarse){#pad small{display:none}#pad{display:grid;grid-template-columns:auto auto;justify-items:center;align-items:center;direction:rtl}#tip{bottom:auto;top:66px}}
+@media(prefers-reduced-motion:reduce){#call.go{animation-timing-function:steps(1,end)}}
+</style>
+<div id="hud" hidden>
+  <div id="score"><span id="n0">你</span><b id="s0">0</b><b>:</b><b id="s1">0</b><span id="n1">对手</span></div>
+  <div id="top"><button id="mute">静音</button><button id="pause">暂停</button></div>
+  <div id="ring"></div><div id="arrow"></div><div id="jcue">跳</div><div id="stick" hidden><i></i></div><div id="call" role="status"></div><div id="tip"></div>
+  <div id="pad">
+    <button data-k="smash"><span>杀球</span><small>J</small></button>
+    <button data-k="jump"><span>跳</span><small>空格</small></button>
+    <button data-k="net"><span>放网</span><small>K</small></button>
+    <button data-k="lift"><span>高球</span><small>L</small></button>
+  </div>
+</div>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(18px,5vw,60px);background:linear-gradient(90deg,#070a12e6,#070a1299 45%,#070a1200 80%);overflow:auto;touch-action:auto}
+#menu>div{width:min(460px,100%);margin:auto 0 0}
+h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:900;letter-spacing:.02em}
+#menu p{margin:0 0 18px;font-size:17px;max-width:26em}
+#lv,.seg{display:flex;gap:8px;margin-bottom:12px}
+#lv button,.seg button{flex:1;background:#ffffff1f;border-radius:8px}
+#lv button[aria-pressed=true],.seg button[aria-pressed=true]{background:#f4f7f2;color:#0a0e18;font-weight:700}
+.acts{display:flex;gap:8px;margin-bottom:18px}
+.acts button{flex:1;border-radius:8px;min-height:54px;font-weight:800;font-size:18px;background:var(--court)}
+.acts button:first-child{background:var(--hot);color:#1c0500}
+#menu ul{list-style:none;margin:0;padding:0;font-size:15px;display:grid;gap:4px}
+</style>
+<div id="menu"><div>
+  <h1 id="mt">落羽</h1>
+  <p id="mp">第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。</p>
+  <div id="lv" role="group" aria-label="难度"><button data-l="0" aria-pressed="true">新手</button><button data-l="1" aria-pressed="false">球馆高手</button><button data-l="2" aria-pressed="false">职业</button></div>
+  <div id="rn" class="seg" role="group" aria-label="跑位方式"><button data-r="1" aria-pressed="true">自己跑位</button><button data-r="0" aria-pressed="false">自动跑位</button></div>
+  <div class="acts"><button id="play">开始比赛</button><button id="drill">只练杀球</button></div>
+  <ul><li>电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li>也可以用鼠标瞄准：左键杀球、右键放网、中键高球</li><li>手机：左手拖动摇杆跑位，出手时推向哪边就打哪边</li><li id="best"></li></ul>
+</div></div>
+
+<script src="three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),V=(x,y,z)=>new THREE.Vector3(x,y,z),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),rnd=(a,b)=>a+Math.random()*(b-a),mix=(a,b,k)=>a+(b-a)*k;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const W=2.59,L=6.7,NET=1.55;
+
+/* ---------- 球的飞行：重力 + 平方空气阻力（终端速度约 6.7 m/s） ---------- */
+const G=9.81,K=.218,DT=1/120;
+function fly(p,v,rec){ // 模拟到落地；rec 为 true 时记录轨迹
+  let x=p.x,y=p.y,z=p.z,a=v.x,b=v.y,c=v.z,t=0,netY=null,hit=false,peak=y;const pts=rec?[[x,y,z]]:null;
+  while(y>.03&&t<6){
+    const s=Math.hypot(a,b,c),oz=z;
+    a-=K*s*a*DT;b-=(G+K*s*b)*DT;c-=K*s*c*DT;
+    x+=a*DT;y+=b*DT;z+=c*DT;t+=DT;if(y>peak)peak=y;
+    if(oz*z<=0&&netY===null&&oz!==0){netY=y;if(rec&&y<NET&&Math.abs(x)<3.05){hit=true;z=Math.sign(oz)*.06;c=Math.sign(oz)*.35;a*=.08;b=Math.min(0,b*.1)}}
+    if(rec)pts.push([x,y,z]);
+  }
+  return{x,z,t,netY,pts,hit,peak,T:t};
+}
+const dirv=(p,tx,tz,el,sp)=>{const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)||1,h=Math.cos(el)*sp;return V(dx/d*h,Math.sin(el)*sp,dz/d*h)};
+function arc(p,tx,tz,el,margin){ // 固定仰角求球速；过不了网就抬高仰角
+  const want=Math.hypot(tx-p.x,tz-p.z);let v;
+  for(;el<1.35;el+=.07){let lo=1,hi=130;
+    for(let i=0;i<18;i++){const m=(lo+hi)/2,r=fly(p,dirv(p,tx,tz,el,m));Math.hypot(r.x-p.x,r.z-p.z)<want?lo=m:hi=m}
+    v=dirv(p,tx,tz,el,hi);const r=fly(p,v);if(r.netY!==null&&r.netY>NET+margin)break}
+  return v}
+function flat(p,tx,tz,sp){ // 固定球速求角度，用于杀球
+  const s=Math.sign(tz);let v;
+  for(let far=Math.abs(tz);far<6.5;far+=.25){let lo=-1.2,hi=.3;
+    for(let i=0;i<16;i++){const m=(lo+hi)/2,r=fly(p,dirv(p,tx,s*far,m,sp));Math.hypot(r.x-p.x,r.z-p.z)<Math.hypot(tx-p.x,s*far-p.z)?lo=m:hi=m}
+    v=dirv(p,tx,s*far,hi,sp);const r=fly(p,v);if(r.netY!==null&&r.netY>NET+.05)break}
+  return v}
+
+/* ---------- 声音：全部实时合成 ---------- */
+let ac,out,verb,crowd,muted=false;
+function sound(){ if(ac){ac.resume();return}
+  try{ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=muted?0:.8;out.connect(ac.destination);
+    verb=ac.createConvolver();const n=ac.sampleRate*1.3,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3.5}verb.buffer=b;const w=ac.createGain();w.gain.value=.35;verb.connect(w);w.connect(out);
+    const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=.05;s.connect(f);f.connect(crowd);crowd.connect(out);s.start()}catch(e){ac=null}}
+function noise(sec,loop){const s=ac.createBufferSource(),n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=!!loop;return s}
+function burst(freq,len,vol,type='bandpass',q=.8){if(!ac)return;const s=noise(len),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f);f.connect(g);g.connect(out);g.connect(verb);s.start()}
+function tone(a,b,len,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(out);g.connect(verb);o.start();o.stop(t+len)}
+function hitSound(kind,p,far){const v=far?.45:1;
+  if(kind==='smash'){burst(2600,.07,1.5*p*v,'highpass');burst(1300,.11,1.6*p*v);tone(420,70,.13,1.1*p*v)}
+  else if(kind==='net'){burst(2100,.035,.3*v);tone(700,480,.04,.12*v)}
+  else{burst(1700,.06,.8*v);tone(330,120,.08,.5*v)}}
+function cheer(v){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+.12);g.exponentialRampToValueAtTime(.05,t+2.2)}
+function hush(){if(!ac)return;const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(.008,t,.05);g.setTargetAtTime(.05,t+.8,.3)}
+
+/* ---------- 场景 ---------- */
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x05070c);sc.fog=new THREE.Fog(0x05070c,16,46);
+const cam=new THREE.PerspectiveCamera(75,1,.03,90);sc.add(cam);cam.rotation.order='YXZ';
+sc.add(new THREE.HemisphereLight(0xe8f0ff,0x5f6f6a,.78));const sun=new THREE.DirectionalLight(0xffffff,.42);sun.position.set(3,12,5);sc.add(sun);
+const M=(c,o)=>new THREE.MeshLambertMaterial({color:c,...o}),B=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
+function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
+function add(g,m,x=0,y=0,z=0,p=sc){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const FONT='"PingFang SC","Microsoft YaHei",sans-serif';
+{ // 地面
+  const f=add(new THREE.PlaneGeometry(60,60),M(0x123a7c),0,-.01,0);f.rotation.x=-Math.PI/2;
+  const t=tex(1000,1800,(g,w,h)=>{const s=100,cx=w/2,cy=h/2;g.fillStyle='#2a8465';g.fillRect(0,0,w,h);
+    for(let i=0;i<900;i++){g.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,40,30'},.025)`;g.fillRect(rnd(0,w),rnd(0,h),rnd(20,140),rnd(4,40))}
+    g.fillStyle='#ffffff55';g.font='900 120px '+FONT;g.textAlign='center';g.textBaseline='middle';
+    g.fillText('落羽杯',cx,cy-330);g.save();g.translate(cx,cy+330);g.fillText('落羽杯',0,0);g.restore();
+    g.strokeStyle='#fff';g.lineWidth=4.5;const R=(x,y)=>g.strokeRect(cx-x*s,cy-y*s,2*x*s,2*y*s),H=y=>{g.beginPath();g.moveTo(cx-305,cy+y*s);g.lineTo(cx+305,cy+y*s);g.stroke()};
+    R(3.05,6.7);R(2.59,6.7);for(const y of[-1.98,1.98,-5.94,5.94])H(y);
+    for(const k of[-1,1]){g.beginPath();g.moveTo(cx,cy+k*198);g.lineTo(cx,cy+k*670);g.stroke()}});
+  const c=add(new THREE.PlaneGeometry(10,18),new THREE.MeshLambertMaterial({map:t}));c.rotation.x=-Math.PI/2;
+}
+{ // 球网
+  const t=tex(64,64,(g)=>{g.strokeStyle='#d9e0dc';g.lineWidth=5;g.strokeRect(0,0,64,64)});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(150,19);
+  add(new THREE.PlaneGeometry(6.1,.76),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.42,side:2,depthWrite:false}),0,1.14,0);
+  add(box(6.1,.075,.015),B(0xffffff),0,1.515,0);
+  for(const s of[-1,1]){add(new THREE.CylinderGeometry(.025,.025,1.55,10),M(0xe8ab1d),s*3.08,.775,0);add(box(.5,.22,.42),M(0xe8ab1d),s*3.35,.11,0)}
+}
+{ // 广告板、看台、裁判椅
+  const ad=(a,b)=>tex(1024,64,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);g.fillStyle=b;g.font='900 40px '+FONT;g.textBaseline='middle';['落羽杯','球不落地','FALLING FEATHER','落羽杯'].forEach((s,i)=>g.fillText(s,30+i*250+(i>2?130:0),34))});
+  const A=ad('#1c2fa0','#fff'),R=ad('#8f1624','#ffe9d6');
+  const crowdT=tex(1024,256,(g,w,h)=>{g.fillStyle='#0a0f1e';g.fillRect(0,0,w,h);const c=['#8b96a8','#4a5a86','#9c4a48','#c9c2b4','#39507a','#6d6a7a','#263250'];for(let y=8;y<h;y+=17)for(let x=(y%2)*5;x<w;x+=11){if(Math.random()<.13)continue;g.fillStyle=c[Math.random()*7|0];g.globalAlpha=rnd(.3,.75);g.fillRect(x,y+5,9,10);g.fillStyle='#c79a7c';g.beginPath();g.arc(x+4.5,y+2,3.2,0,7);g.fill()}g.globalAlpha=1});
+  const side=(rot,d,len)=>{const g=new THREE.Group();g.rotation.y=rot;sc.add(g);
+    const a=A.clone();a.needsUpdate=true;a.wrapS=THREE.RepeatWrapping;a.repeat.set(len/14,1);add(new THREE.PlaneGeometry(len,.95),new THREE.MeshBasicMaterial({map:a,color:0xbfc4d8}),0,.48,-d,g);
+    const r=R.clone();r.needsUpdate=true;r.wrapS=THREE.RepeatWrapping;r.repeat.set(len/16,1);add(new THREE.PlaneGeometry(len,1),new THREE.MeshBasicMaterial({map:r,color:0xa8a8a8}),0,1.7,-d-1.6,g);
+    const c=crowdT.clone();c.needsUpdate=true;c.wrapS=THREE.RepeatWrapping;c.repeat.set(len/16,1);const s=add(new THREE.PlaneGeometry(len,8),new THREE.MeshBasicMaterial({map:c,color:0x9aa0b4}),0,4.6,-d-5,g);s.rotation.x=-.95};
+  side(0,10,34);side(Math.PI,11,34);side(Math.PI/2,8,40);side(-Math.PI/2,8,40);
+  const u=new THREE.Group();u.position.set(-4.4,0,0);sc.add(u);for(const x of[-.35,.35])for(const z of[-.35,.35]){const l=add(new THREE.CylinderGeometry(.03,.03,1.6,6),M(0xe8ab1d),x*.85,.8,z*.85,u);l.rotation.z=x*.3}
+  add(box(.65,.08,.65),M(0x27378f),0,1.55,0,u);add(box(.35,.55,.25),M(0x20242e),0,1.9,0,u);add(new THREE.SphereGeometry(.13,12,10),M(0xc48b68),0,2.32,0,u);
+}
+const glowT=tex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#ffffffaa');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const glow=(s,o=1,c=0xffffff)=>{const p=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));p.scale.set(s,s,1);return p};
+{ // 顶棚与灯
+  const m=B(0x141a26,{fog:false});for(let i=-5;i<6;i++){add(box(26,.12,.12),m,0,12.5,i*3.2);add(box(.1,.1,34),m,i*2.4,12.7,0)}
+  const l=(x,z)=>{const s=glow(1.5,.9);s.position.set(x,10.8,z);sc.add(s);add(box(.42,.05,.2),B(0xffffff,{fog:false}),x,10.85,z)};
+  for(let z=-9;z<=9;z+=1.5){l(-6.2,z);l(6.2,z)}for(let x=-4.8;x<=4.8;x+=1.6){l(x,-9.6);l(x,9.6)}
+}
+
+/* ---------- 部件 ---------- */
+const UP=V(0,1,0),tmp=V(),tmp2=V(),q0=new THREE.Quaternion();
+function seg(r1,r2,m,p){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,1,12),m);o.frustumCulled=false;p.add(o);return o}
+function span(o,a,b){tmp.subVectors(b,a);const l=tmp.length()||.001;o.position.addVectors(a,b).multiplyScalar(.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,tmp.divideScalar(l))}
+const strT=tex(128,128,(g)=>{g.strokeStyle='#fff';g.lineWidth=1.6;for(let i=4;i<128;i+=9){g.beginPath();g.moveTo(i,0);g.lineTo(i,128);g.moveTo(0,i);g.lineTo(128,i);g.stroke()}});
+function racket(p,frame,shaft,grip){const g=new THREE.Group();p.add(g); // 原点在手，+y 指向拍头，拍面中心 .5
+  add(new THREE.CylinderGeometry(.014,.016,.17,10),M(grip),0,.0,0,g);add(new THREE.CylinderGeometry(.0045,.0045,.26,8),M(shaft),0,.21,0,g);
+  const h=add(new THREE.TorusGeometry(.105,.006,8,40),M(frame),0,.465,0,g);h.scale.y=1.25;
+  const s=add(new THREE.CircleGeometry(.103,32),new THREE.MeshBasicMaterial({map:strT,transparent:true,opacity:.5,side:2,depthWrite:false}),0,.465,0,g);s.scale.y=1.25;return g}
+const HEAD=.465;
+function poseRacket(r,hand,head,face){tmp.subVectors(head,hand).normalize();const y=tmp.clone(),z=(face||V(0,0,1)).clone().addScaledVector(y,-(face||V(0,0,1)).dot(y)).normalize(),x=V().crossVectors(y,z);r.position.copy(hand);r.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))}
+const blobT=tex(64,64,(g)=>{const r=g.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'#000c');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const blob=s=>{const b=add(new THREE.PlaneGeometry(s,s),new THREE.MeshBasicMaterial({map:blobT,transparent:true,depthWrite:false}),0,.012,0);b.rotation.x=-Math.PI/2;return b};
+
+// 球
+const bird=new THREE.Group();sc.add(bird);
+{const sk=new THREE.Mesh(new THREE.CylinderGeometry(.034,.013,.07,16,1,true),M(0xffffff,{side:2,emissive:0x777777}));sk.position.y=-.035;bird.add(sk);const c=new THREE.Mesh(new THREE.SphereGeometry(.0145,12,10),M(0xf3ead2,{emissive:0x555044}));c.position.y=.004;bird.add(c)}
+const birdS=blob(.35),halo=glow(.2,.35);sc.add(halo);
+// 拖影
+const TN=16,trail=[],tg=new THREE.BufferGeometry(),tp=new Float32Array(TN*6),tc=new Float32Array(TN*6),ti=[];
+for(let i=0;i<TN-1;i++)ti.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+tg.setAttribute('position',new THREE.BufferAttribute(tp,3));tg.setAttribute('color',new THREE.BufferAttribute(tc,3));tg.setIndex(ti);
+const tm=new THREE.Mesh(tg,new THREE.MeshBasicMaterial({vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:2,fog:false}));tm.frustumCulled=false;sc.add(tm);
+let trailPow=0;
+function drawTrail(p){trail.unshift(p.clone());if(trail.length>TN)trail.pop();
+  for(let i=0;i<TN;i++){const a=trail[Math.min(i,trail.length-1)],b=trail[Math.min(i+1,trail.length-1)];tmp.subVectors(a,b);tmp2.subVectors(cam.position,a);const d=tmp2.length();tmp.cross(tmp2).normalize().multiplyScalar((.012+.0045*d)*(1-i/TN*.4));
+    const k=trailPow*(1-i/(TN-1))**1.6;for(let s=0;s<2;s++){const j=i*6+s*3,m=s?1:-1;tp[j]=a.x+tmp.x*m;tp[j+1]=a.y+tmp.y*m;tp[j+2]=a.z+tmp.z*m;tc[j]=k;tc[j+1]=k;tc[j+2]=k}}
+  tg.attributes.position.needsUpdate=tg.attributes.color.needsUpdate=true}
+// 碎羽
+const bits=[];for(let i=0;i<14;i++){const m=add(new THREE.PlaneGeometry(.012,.035),B(0xffffff,{side:2,transparent:true}));m.visible=false;m.v=V();m.life=0;bits.push(m)}
+const flash=glow(.01,0);sc.add(flash);let flashT=0;
+const puff=(p,n)=>{for(const b of bits.slice(0,n)){b.position.copy(p);b.v.set(rnd(-1.6,1.6),rnd(-.6,1.8),rnd(-3,.4));b.life=1;b.visible=true}};
+// 瞄准标记
+const mark=add(new THREE.RingGeometry(.2,.27,32),B(0xffd166,{transparent:true,opacity:.75,depthWrite:false}),0,.02,-4.4);mark.rotation.x=-Math.PI/2;
+
+const goal=add(new THREE.RingGeometry(.34,.42,36),B(0x5fe3ff,{transparent:true,opacity:.8,depthWrite:false}));goal.rotation.x=-Math.PI/2; // 该站的位置
+
+// 对手
+const op={x:0,z:-3.4,vx:0,vz:0,sw:9,c:V(0,1.2,-3),ph:0,g:new THREE.Group()};sc.add(op.g);
+{const skin=M(0xd9a27e),shirt=M(0xf07a2a,{emissive:0x3a1800}),pant=M(0x1b2136),shoe=M(0xf5f5f5),g=op.g;
+ Object.assign(op,{torso:seg(.15,.2,shirt,g),hip:seg(.13,.135,pant,g),neck:seg(.05,.05,skin,g),head:add(new THREE.SphereGeometry(.115,18,14),skin,0,0,0,g),hair:add(new THREE.SphereGeometry(.123,18,12,0,7,0,1.5),M(0x15110f),0,0,0,g),
+  legs:[0,1].map(()=>({a:seg(.075,.105,pant,g),b:seg(.047,.07,skin,g),f:add(box(.1,.08,.26),shoe,0,0,0,g),k:add(new THREE.SphereGeometry(.062,10,8),skin,0,0,0,g)})),
+  arms:[0,1].map(()=>({s:add(new THREE.SphereGeometry(.075,10,8),shirt,0,0,0,g),a:seg(.052,.075,shirt,g),b:seg(.034,.048,skin,g),h:add(new THREE.SphereGeometry(.04,10,8),skin,0,0,0,g)})),
+  r:racket(g,0xe34b2f,0x222831,0xffffff),sh:blob(1.1)})}
+function joint(a,b,l1,l2,bend){const d=V().subVectors(b,a);let l=d.length();if(l>l1+l2-.01){d.multiplyScalar((l1+l2-.01)/l);b.copy(a).add(d);l=l1+l2-.01}const h=Math.sqrt(Math.max(0,l1*l1-(l/2)**2));return a.clone().addScaledVector(d,.5).addScaledVector(bend,h)}
+function poseOp(dt){const sp=Math.hypot(op.vx,op.vz);op.ph+=sp*dt*3.6;op.sw+=dt;
+  const plan=ball.by==='me'&&op.plan,tl=plan?plan.t-ball.t:9;let w=0; // 1 = 正在击球位
+  if(tl<.28)w=clamp(1-tl/.28,0,1);if(op.sw<.3)w=1-op.sw/.3;w=w*w*(3-2*w);
+  const lo=op.c.y<1.3,cr=(phase==='rally'?.1:.03)+(lo?.22*w:0),jump=!lo&&op.c.y>2.3?.22*w:0,x=op.x,z=op.z;
+  const hip=V(x,.9-cr+jump,z),lx=clamp((op.c.x-x)*.35*w,-.3,.3),ch=V(x+lx,hip.y+.5-(lo?.08*w:0),z+.08+cr*.5+(lo?.12*w:0));
+  span(op.hip,V(x,hip.y-.12,z),V(x,hip.y+.08,z));span(op.torso,V(x,hip.y+.05,z),ch);
+  const hd=V(ch.x,ch.y+.23,ch.z+.03);span(op.neck,ch,hd);op.head.position.copy(hd);op.hair.position.copy(hd).add(V(0,.015,-.012));op.hair.rotation.x=-.25;
+  op.legs.forEach((g,i)=>{const s=i?1:-1,k=Math.min(1,sp/2.5),p=op.ph+i*Math.PI;const a=V(x+s*.1,hip.y-.08,z);
+    const reach=lo&&Math.sign(op.c.x-x)===s?w*.35:0;const f=V(x+s*(.24+reach)+Math.cos(p)*.22*k*Math.sign(op.vx||1),.06+Math.max(0,Math.sin(p))*.16*k+jump,z+(i?-.05:.1)+Math.cos(p)*.22*k*Math.sign(op.vz||1)+reach*.5);
+    const n=joint(a,f,.44,.44,V(s*.3,0,.95));span(g.a,a,n);span(g.b,n,f);g.k.position.copy(n);g.f.position.copy(f).add(V(0,-.02,.05))});
+  op.arms.forEach((g,i)=>{const s=i?1:-1,a=V(ch.x+s*.2,ch.y-.05,ch.z);let h;
+    if(i===0){const rest=V(ch.x-.3,ch.y-.22,ch.z+.4),rh=V(ch.x-.12,ch.y+.12,ch.z+.72);
+      const to=V().subVectors(op.c,a);const d=to.length();to.normalize();const hh=a.clone().addScaledVector(to,Math.min(.56,Math.max(.2,d-HEAD))),hr=hh.clone().addScaledVector(to,HEAD);
+      h=rest.lerp(hh,w);const head=rh.lerp(hr,w);if(op.sw<.3&&op.sw>0){head.y-=op.sw*1.2;head.x+=op.sw}
+      const n=joint(a,h,.29,.28,V(-.4,-.8,-.3));span(g.a,a,n);span(g.b,n,h);poseRacket(op.r,h,head)}
+    else{h=V(ch.x+.42,ch.y+mix(-.12,.12,w),ch.z+.22);const n=joint(a,h,.29,.28,V(.3,-.9,-.2));span(g.a,a,n);span(g.b,n,h)}
+    g.s.position.copy(a);g.h.position.copy(h)});
+  op.sh.position.set(x,.013,z)}
+
+// 自己：手臂和球拍（挂在镜头上）
+const vm=new THREE.Group();cam.add(vm);
+const mySkin=M(0xcf9470,{emissive:0x3a2013}),arm=seg(.05,.031,mySkin,vm),fist=add(new THREE.SphereGeometry(.043,14,10),mySkin,0,0,0,vm),mine=racket(vm,0xf2f4f5,0x18b7ae,0xc3172c),band=seg(.047,.043,M(0xf4f4f4),vm);
+const lhand=new THREE.Group();vm.add(lhand);{add(new THREE.SphereGeometry(.043,12,10),mySkin,0,0,0,lhand).scale.set(1,1.15,.55);for(let i=0;i<4;i++){const f=add(new THREE.CylinderGeometry(.0085,.0105,.085,8),mySkin,-.03+i*.02,.075-Math.abs(i-1.4)*.006,0,lhand);f.rotation.z=.18-i*.12}const t=add(new THREE.CylinderGeometry(.01,.012,.07,8),mySkin,.052,.025,0,lhand);t.rotation.z=-.85}
+const larm=seg(.05,.03,mySkin,vm);
+fist.scale.set(1,1.1,1);
+const REST={h:V(.34,-.36,-.5),r:V(.12,-.2,-.9)};
+const hand=REST.h.clone(),head=REST.r.clone(),lpos=V(-.4,-.8,-.4);
+
+/* ---------- 比赛状态 ---------- */
+const LV=[{n:'新手',ts:.72,spd:3.4,react:.3,smash:.1,err:.09},{n:'球馆高手',ts:.85,spd:5,react:.2,smash:.22,err:.05},{n:'职业',ts:1,spd:6.3,react:.14,smash:.32,err:.03}];
+let lv=0,phase='serveOp',auto=true,drill=false,paused=false,score=[0,0],server=1,wait=1,rally=0,aim=0,freeze=0,slow=0,slowK=1,shake=0,punch=0,whip=0,yaw=0,pitch=0,bob=0;
+let stat={top:0,rally:0,win:0};let best={top:0,rally:0};try{best={...best,...JSON.parse(localStorage.getItem('luoyu')||'{}')}}catch(e){}
+const me={x:0,z:3.8,y:0,jy:0,jv:0,cx:0,cz:3.8,plan:null,pend:null,cool:0,sw:9,kind:'',c:V(),side:1,high:false};
+const ball={tr:null,t:0,by:'',p:V(0,1,-3),v:V(0,-1,0)};
+const at=(tr,t)=>{const f=clamp(t/DT,0,tr.pts.length-1.001),i=f|0,k=f-i,a=tr.pts[i],b=tr.pts[Math.min(i+1,tr.pts.length-1)];return V(mix(a[0],b[0],k),mix(a[1],b[1],k),mix(a[2],b[2],k))};
+function say(t,s){const c=$('call');if(auto)return;c.textContent=t;if(s){const e=document.createElement('small');e.textContent=s;c.append(e)}c.classList.remove('go');void c.offsetWidth;c.classList.add('go')}
+
+function launch(p,v,by){ball.tr=fly(p,v,true);ball.t=0;ball.by=by;ball.p.copy(p);trail.length=0;rally++;
+  if(by==='me')planOp();else planMe()}
+const SY=2.45,JV=3.1; // 站立击球高度、起跳初速
+let manual=true;const dir={x:0,z:0};
+function spot(){const p=me.plan;if(!me.high){const d=p.c.x-me.x;if(Math.abs(d)>.12)me.side=d<0?-1:1}else me.side=1;p.x=p.c.x-(me.high?.3:.42*me.side);p.z=Math.max(.9,p.c.z+(me.high?.55:.95));p.d=Math.hypot(p.x-me.x,p.z-me.z)}
+function jump(){if(paused||me.jy>0||me.jv>0||me.pend||phase!=='rally')return;me.jv=JV;me.jy=.001;burst(500,.05,.15);
+  if(ball.by!=='op'||!me.plan||!me.high)return;const tr=ball.tr; // 起跳后，和下落的球在更高处相遇
+  for(let i=Math.ceil((ball.t+.08)/DT);i<tr.pts.length;i++){const u=i*DT-ball.t,h=JV*u-4.9*u*u,a=tr.pts[i];if(h<0)break;if(a[1]<=SY+h&&a[1]>SY+.06&&a[1]<tr.pts[i-1][1]){me.plan.t=i*DT;me.plan.c.set(...a);me.plan.jh=a[1]-SY;break}}}
+function rescue(){const tr=ball.tr;for(let i=Math.ceil((ball.t+.26*LV[lv].ts)/DT);i<tr.pts.length;i++){const a=tr.pts[i];if(a[1]<.28)break;if(a[2]>.5&&a[1]<1.7){me.high=false;me.plan={t:i*DT,c:V(...a),late:true,jh:0};spot();return}}me.plan=null}
+function planMe(){const tr=ball.tr,n=tr.pts.length;let pick=null,i;me.pend=null;
+  if(tr.peak>3)for(i=1;i<n;i++){const a=tr.pts[i];if(a[2]>.5&&a[1]<SY&&a[1]<tr.pts[i-1][1]){pick=i;break}}
+  if(!pick||tr.pts[pick][2]>7.6){pick=null;for(i=1;i<n;i++){const a=tr.pts[i];if(a[2]<.5||a[1]<.3)continue;const t=i*DT;pick=i;if(a[1]<2.3&&t>Math.max(.5*LV[lv].ts+.08,.15+(Math.hypot(a[0]-me.x,a[2]+.9-me.z)-.5)/5.5))break}}
+  if(!pick){me.plan=null;return}
+  const c=V(...tr.pts[pick]);me.high=c.y>1.9;me.side=me.high?1:(c.x<me.x-.25?-1:1);
+  me.plan={t:pick*DT,c,jh:0,jt:99};if(me.high)for(i=1;i<pick;i++){const a=tr.pts[i];if(a[1]<SY+.46&&a[1]<tr.pts[i-1][1]&&a[2]>0){me.plan.jt=i*DT-.316;break}}spot()}
+function planOp(){const tr=ball.tr,d=LV[lv],n=tr.pts.length;let ok=null,last=null;const q=ball.q||0,r=d.react*(ball.kind==='smash'?1+.3*q+(ball.jh||0)*.7:1);
+  const out=Math.abs(tr.x)>W+.12||tr.z<-L-.12;
+  if(tr.hit||(out&&Math.random()<.8)){op.plan={t:99,c:V(tr.x,1.2,Math.min(-1,tr.z)),ok:false};return}
+  for(let i=1;i<n;i++){const a=tr.pts[i];if(a[2]>-.4||a[1]<.22||a[2]<-7.4)continue;last=i;const t=i*DT;if(a[1]>2.65||(tr.peak>3.3&&a[1]>2.55))continue;
+    if(t>r+Math.max(0,Math.hypot(a[0]-op.x,(a[2]-.3)-op.z)-1.0)/d.spd){ok=i;break}}
+  if(ok&&Math.random()<d.err*(ball.kind==='smash'?1+2*q:1)&&!drill)ok=null;
+  const i=ok||last||n-1;op.plan={t:i*DT,c:V(...tr.pts[i]),ok:!!ok}}
+
+function shot(kind,p,q,jh=0){const j=1-q,tx=clamp(aim,-1,1)*2.42+rnd(-.55,.55)*j;let v,name=kind;
+  const bad=q<.5&&Math.random()<.22;
+  if(kind==='smash'&&p.y>1.75){v=flat(p,tx,p.z<2.8?-3.6:-4.9+jh*1.5,(p.z<2.8?46:53)+q*q*21+jh*30+rnd(-3,4));if(bad)v.y-=3}
+  else if(kind==='smash'){name='drive';v=arc(p,tx,-5.4,.03,.08+j*.2);if(bad)v.y-=2}
+  else if(kind==='net'){const rear=p.z>3;v=arc(p,tx,rear?-1.8-j:-.75-j*.9,p.y>2?-.12:.35,.03+j*.4);if(bad)v.multiplyScalar(.86)}
+  else v=arc(p,tx,-6.15+j*1.3,p.y>2?.62:.95,.6);
+  return{v,name}}
+function strike(kind,q){const pl=me.plan,D=pl.d;me.pend=null;
+  if(D>1.35){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(pl.c);burst(900,.12,.25);say('没够到');rescue();return}
+  q=Math.min(q,D<.5?1:D<.9?.7:.4,pl.late?.7:1);me.x=mix(me.x,pl.x,.75);me.z=mix(me.z,pl.z,.75);
+  const jh=me.jy>.05?pl.jh||0:0,p=ball.p.clone();const s=shot(kind,p,q,jh);ball.jh=jh;ball.kind=s.name;ball.q=q;launch(p,s.v,'me');
+  const kmh=Math.round(s.v.length()*3.6);me.sw=0;me.kind=s.name;me.c.copy(p);me.pend=null;
+  hitSound(s.name,.55+q*.45);
+  if(s.name==='smash'){freeze=q>.9?.075:.035;shake=calm?0:.4+q*.6;punch=calm?.2:q;whip=.28;flashT=1;flash.position.copy(p);puff(p,q>.9?14:6);trailPow=1;if(!auto){stat.top=Math.max(stat.top,kmh);try{navigator.vibrate&&navigator.vibrate(q>.9?35:15)}catch(e){}}
+    say(jh>.2&&q>.6?(q>.9?'完美跳杀':'跳杀'):q>.9?'完美':q>.6?'漂亮':'蹭到了',kmh+' km/h')}
+  else if(s.name==='net'){trailPow=.18;hush();whip=.1;if(q>.9){slow=.5;slowK=.55;say('贴网')}}
+  else{trailPow=.45;whip=.12;if(q>.9)say(s.name==='drive'?'平抽':'好球')}}
+function tap(kind){if(paused)return;if(kind==='jump'){jump();return}
+  if(phase==='serveMe'){if(wait>0)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=V(me.x+.2,1.05,me.z-.6);ball.p.copy(p);me.side=1;me.high=false;const x=(aim||rnd(-.4,.4))*2;launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;hitSound('lift',.7);return}
+  if(phase!=='rally'||ball.by!=='op'||!me.plan||me.pend||me.cool>0)return;
+  const ts=LV[lv].ts,e=(ball.t-me.plan.t)/ts+.04;
+  if(e<-.36){if(me.plan.t-ball.t<1.2){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(me.plan.c);burst(900,.12,.2);say('早了')}return}
+  if(e>.17)return;const a=Math.abs(e);me.pend={kind,q:a<.065?1:a<.125?.7:.3,t:Math.max(ball.t+.035,me.plan.t-.09)}}
+function opHit(){const d=LV[lv],p=ball.p.clone(),r=Math.random();op.sw=0;op.c.copy(p);let v,k;
+  const away=(me.x>0?-1:1)*(Math.random()<.68?1:-1),tx=away*rnd(.5,2.3),wide=Math.random()<d.err*.8&&!drill;
+  if(drill){k='lift';v=arc(p,rnd(-1.7,1.7),rnd(3.6,5.2),p.y>2?.75:1.02,.6)}
+  else if(p.y>2.2&&r<d.smash){k='smash';v=flat(p,tx,4.6,46+lv*8)}
+  else if(p.y>2.2&&r<d.smash+.27){k='net';v=arc(p,tx,1.9,-.05,.12)}
+  else if(p.y<=2.2&&p.z>-3.2&&r<.36){k='net';v=arc(p,tx,1.2,.4,.12)}
+  else if(p.y>1&&r>.9){k='drive';v=arc(p,tx,5.2,.05,.15)}
+  else{k='lift';v=arc(p,wide?Math.sign(tx)*2.95:tx*.9,ball.kind==='smash'&&ball.q>.6?rnd(3.4,5):rnd(4.8,6.2),p.y>2?.7:1,.5)}
+  ball.kind=k;trailPow=k==='smash'?.9:k==='net'?.15:.35;hitSound(k,.8,true);launch(p,v,'op')}
+function land(){const t=ball.tr,mineHit=ball.by==='me',inn=!t.hit&&Math.abs(t.x)<=W+.03&&Math.abs(t.z)<=L+.03&&(mineHit?t.z<0:t.z>0);
+  const w=(inn?mineHit:!mineHit)?0:1;burst(300,.06,.35);if(!auto){stat.rally=Math.max(stat.rally,rally)}
+  phase='point';wait=drill?.9:1.5;server=drill?1:w;if(!drill)score[w]++;
+  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='net'?'放网得分！':'得分'):t.hit?'对手下网':'对手出界')}
+  else{cheer(.16);say(t.hit?'下网':mineHit?'出界':'丢分')}
+  hud();const[a,b]=score,m=Math.max(a,b);if(!drill&&m>=11&&(Math.abs(a-b)>=2||m>=15))phase='over'}
+function next(){rally=0;op.plan=null;me.plan=null;ball.by='';if(server===0){phase='serveMe';wait=.35}else{phase='serveOp';wait=1.1}}
+function serveOp(){phase='rally';rally=0;const p=V(op.x-.15,1.05,op.z+.55);ball.p.copy(p);op.c.copy(p);op.sw=0;ball.kind='lift';trailPow=.3;hitSound('lift',.7,true);launch(p,drill||Math.random()<.65?arc(p,rnd(-1.6,1.6),rnd(4.2,5.9),1.02,.6):arc(p,rnd(-1.5,1.5),2.4,.3,.14),'op')}
+function hud(){$('s0').textContent=drill?stat.top||'0':score[0];$('s1').textContent=score[1];$('n0').textContent=drill?'最快 km/h':'你';for(const e of[$('s1'),$('n1'),$('score').children[2]])e.hidden=drill;$('n0').className=server===0?'on':'';$('n1').className=server===1?'on':''}
+let tipOld='';function tip(t){if(t!==tipOld){tipOld=t;$('tip').textContent=t;$('tip').hidden=!t}}
+
+/* ---------- 每帧 ---------- */
+function toward(o,x,z,sp,dt){const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),m=Math.min(d,sp*dt);if(d>.001){o.x+=dx/d*m;o.z+=dz/d*m}const k=dt>0?m/dt/(d||1):0;o.vx=mix(o.vx||0,dx*k,.3);o.vz=mix(o.vz||0,dz*k,.3)}
+function walk(dt){const k=1-Math.exp(-dt*(me.jy>0?2:11)),n=Math.max(1,Math.hypot(dir.x,dir.z)),sp=5;me.vx=mix(me.vx||0,dir.x/n*sp,k);me.vz=mix(me.vz||0,dir.z/n*sp,k);me.x=clamp(me.x+me.vx*dt,-3.4,3.4);me.z=clamp(me.z+me.vz*dt,.8,7.7)}
+function step(dt){
+  if(ball.tr&&(phase==='rally'||phase==='point'||phase==='over')){ball.t+=dt;const p=at(ball.tr,ball.t);if(ball.t<ball.tr.T){ball.v.subVectors(at(ball.tr,ball.t+.01),p);}ball.p.copy(p)}
+  if(phase==='serveMe'){ball.p.set(me.x+.12,1.15,me.z-.62);ball.v.set(0,-1,-.3)}
+  if(phase==='serveOp'){ball.p.set(op.x+.1,1.15,op.z+.5);ball.v.set(0,-1,.2)}
+  me.cool=Math.max(0,me.cool-dt);wait-=dt;
+  // 对手
+  const d=LV[lv];if(phase==='rally'&&ball.by==='me'&&op.plan){const c=op.plan.c;op.c.copy(c);if(ball.t>d.react*.8&&op.plan.t<90)toward(op,c.x+(c.x>op.x?-.45:.35),c.z-.35,d.spd*1.05,dt);else toward(op,op.x,op.z,0,dt);if(op.plan.ok&&ball.t>=op.plan.t)opHit()}
+  else toward(op,0,phase==='serveOp'?-2.6:-3.5,phase==='rally'?d.spd*.75:2.2,dt);
+  // 自己
+  if(me.jy>0||me.jv>0){me.jy+=me.jv*dt;me.jv-=9.8*dt;if(me.jy<=0){me.jy=0;me.jv=0;me.dip=.09;burst(160,.07,.25,'lowpass')}}
+  const run=manual&&!auto;
+  if(phase==='rally'&&ball.by==='op'&&me.plan){spot();let l=me.plan.t-ball.t;
+    if(!run){const D=me.plan.d;toward(me,me.plan.x,me.plan.z,ball.t<.12?0:clamp(D/Math.max(.08,l-.12),2.5,8.5),dt);if(me.high&&!me.plan.jh&&ball.t>=me.plan.jt&&ball.t<me.plan.jt+.08&&me.jy===0)jump()}
+    else if(me.pend){if(me.plan.d<1.7)toward(me,me.plan.x,me.plan.z,5.5,dt)} // 出手时自动跨一步
+    else{const p=me.plan,m=[1,.65,.4][lv],n=Math.hypot(dir.x,dir.z),k=dir.x*(p.x-me.x)+dir.z*(p.z-me.z);
+      if(p.d<m&&(n<.15||k>0))toward(me,p.x,p.z,3.6,dt);else walk(dt)}
+    if(me.plan){spot();l=me.plan.t-ball.t;if(auto&&!me.pend&&l<.04)tap(me.high?(Math.random()<.6?'smash':'lift'):Math.random()<.5?'net':'lift');
+      if(me.pend&&ball.t>=me.pend.t)strike(me.pend.kind,me.pend.q);else if(!me.pend&&!me.plan.late&&l<-.17*d.ts)rescue()}}
+  else if(run&&phase==='rally')walk(dt);
+  else toward(me,0,phase==='serveMe'?2.9:3.9,phase==='rally'?(me.sw>.22?3.6:0):2.6,dt);
+  if(phase==='rally'&&ball.t>=ball.tr.T)land();
+  if(phase==='point'&&wait<=0)next();if(phase==='serveOp'&&wait<=0)serveOp();if(phase==='serveMe'&&auto&&wait<-.5){tap('lift')}
+  if(phase==='over'&&wait<=0){if(auto){score=[0,0];next()}else finish()}
+}
+function view(dt){ // 镜头：来球抬头追，出手后甩回对手
+  const inc=phase==='rally'&&ball.by==='op'&&me.plan,l=inc?me.plan.t-ball.t:9;
+  const j=me.jy-(me.dip||0);me.dip=(me.dip||0)*Math.exp(-dt*12);const f=1-Math.exp(-dt*22);me.cx=mix(me.cx,me.x,f);me.cz=mix(me.cz,me.z,f);
+  const low=inc&&!me.high?clamp(1-l/.4,0,1)*.25:me.sw<.3&&!me.high&&me.kind!=='whiff'?.25*(1-me.sw/.3):0;
+  me.y=mix(me.y,j-low,1-Math.exp(-dt*30));const sp=Math.hypot(me.vx||0,me.vz||0);bob+=sp*dt*3;
+  cam.position.set(me.cx+(calm?0:Math.sin(bob*.5)*.012*sp/3),1.68+me.y+(calm?0:Math.abs(Math.sin(bob*.5))*.03*Math.min(1,sp/3)),me.cz);
+  const o=V(op.x,1.15,op.z),t=ball.p.clone();let drop=0;
+  if(inc){const near=clamp(1-l/.6,0,1);drop=me.high?mix(.22,.27,near):.05}
+  else if(phase==='rally'){t.y=Math.min(t.y,5);t.lerp(o,ball.kind==='smash'?.85:.55)}else t.copy(o);
+  t.sub(cam.position);const h=Math.hypot(t.x,t.z),ty=clamp(Math.atan2(-t.x,-t.z),-1,1),tp=clamp(Math.atan2(t.y,Math.max(.25,h))-drop,-.62,.8);
+  whip=Math.max(0,whip-dt);const r=1-Math.exp(-dt*(whip>0?24:inc?9:6));let dy=ty-yaw;yaw+=dy*r;pitch+=(tp-pitch)*r;
+  shake*=Math.exp(-dt*13);punch*=Math.exp(-dt*7);const s=shake*.022;
+  cam.rotation.set(pitch+rnd(-s,s),yaw+rnd(-s,s),clamp(-dy*.12,-.07,.07));
+  const base=innerWidth<innerHeight?84:72;cam.fov=base-punch*9;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+}
+function arms(dt,inc,l){ // 球拍先收在画面外，再劈进来
+  let H=REST.h.clone(),R=REST.r.clone(),rate=11,LP=V(-.45,-.85,-.4);H.y+=Math.sin(bob*.5)*.01;
+  if(phase==='serveMe'){H.set(.3,-.42,-.42);R.set(.05,-.62,-.75);LP.set(.02,-.42,-.55)}
+  if(inc&&l<.55){rate=14;if(me.high){H.set(.42,.12,.08);R.set(.55,.55,.28);if(l>.03){const c=cam.worldToLocal(me.plan.c.clone()).normalize();LP.set(-.2+c.x*.12,-.06+c.y*.12,-.52)}}else{const s=me.side;H.set(.32*s+(s<0?.1:0),-.3,-.36);R.set(.72*s,-.2,-.42)}}
+  if(me.sw<.5){const c=cam.worldToLocal(me.c.clone());const T=me.sw;
+    if(T<.045||freeze>0){c.clampLength(.62,1.02);const D=me.high?V(-.22,.86,-.42):V(-.12*me.side,.42,-.8);D.normalize();R=c.clone();H=c.clone().addScaledVector(D,-HEAD);rate=400}
+    else if(T<.2){const k=(T-.045)/.155;if(me.kind==='net'){H.set(.2*me.side,-.28,-.56);R.set(.25*me.side,-.2,-1.02);rate=9}
+      else if(me.high){H.set(mix(.26,-.1,k),mix(-.02,-.5,k),-.6);R.set(mix(.0,-.45,k),mix(.0,-.85,k),mix(-1,-.7,k));rate=38}
+      else{H.set(mix(.2,-.02,k)*me.side,mix(-.2,.05,k),-.55);R.set(mix(.1,-.3,k)*me.side,mix(-.05,.42,k),-.8);rate=30}}
+    else rate=me.kind==='net'?6:8}
+  const k=1-Math.exp(-dt*rate);hand.lerp(H,k);head.lerp(R,k);tmp.subVectors(head,hand).setLength(HEAD);const hp=hand.clone().add(tmp);
+  poseRacket(mine,hand,hp);fist.position.copy(hand);const el=V(hand.x*.55+.2,hand.y-.33,hand.z*.45+.12);span(arm,el,hand);const w=hand.clone().lerp(el,.2);span(band,w,hand.clone().lerp(el,.36));
+  lpos.lerp(LP,1-Math.exp(-dt*(me.sw<.2?20:12)));lhand.position.copy(lpos);lhand.rotation.set(-.35,.3,-.25);span(larm,V(lpos.x-.16,lpos.y-.34,lpos.z+.22),lpos.clone().add(V(-.005,-.03,.01)));
+}
+const ring=$('ring');
+const arrow=$('arrow'),jcue=$('jcue'),jb=$('pad').children[1];let src='key';
+let lastT=performance.now();
+function frame(now){requestAnimationFrame(frame);let real=Math.min(.05,(now-lastT)/1000);lastT=now;if(paused)real=0;tick(real);ren.render(sc,cam)}
+function tick(real){
+  if(freeze>0){freeze-=real;view(0);arms(real,false,9);fx(real);place();return}
+  slow=Math.max(0,slow-real);let dt=real*LV[lv].ts*(slow>0?slowK:1);
+  if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));
+  for(let r=dt;r>0;r-=1/90)step(Math.min(r,1/90));
+  me.sw+=real;const inc=phase==='rally'&&ball.by==='op'&&me.plan&&me.sw>.12,l=inc?me.plan.t-ball.t:9;
+  view(real);arms(real,inc&&l>-.2,l);poseOp(dt);fx(real);place();
+  if(auto)return;
+  const far=inc&&manual&&me.plan.d>[1,.75,.6][lv];
+  if(inc&&(l<.8||far)&&l>-.2&&!me.pend){const s=ball.p.clone().project(cam),e=l/LV[lv].ts-.04,a=Math.abs(e),X=clamp((s.x+1)/2,.08,.92)*innerWidth,Y=clamp((1-s.y)/2,.14,.8)*innerHeight;
+    ring.style.opacity=s.z<1?clamp((.8-l)*4,far?.5:0,1):0;ring.style.borderColor=far?'#9aa3b5':a<.065?'#ff5a36':a<.125?'#ffd166':'#fff';ring.style.transform=`translate(${X}px,${Y}px) scale(${1+clamp(e,0,.7)*4.2})`;
+    arrow.style.opacity=far?1:0;if(far)arrow.style.transform=`translate(${X-innerWidth/2}px,${Y-innerHeight/2}px) rotate(${Math.atan2(me.plan.x-me.x,me.z-me.plan.z)}rad)`;
+    jcue.style.transform=`translate(${X+46}px,${Y-15}px)`}else{ring.style.opacity=0;arrow.style.opacity=0}
+  const jn=inc&&manual&&me.high&&!me.plan.jh&&me.jy===0?ball.t-me.plan.jt:9,ju=jn>-.1&&jn<.1;jcue.style.opacity=ju&&!me.pend?1:0;jb.classList.toggle('cue',ju);jb.hidden=!manual;
+  const b=$('pad').children,n=inc&&!me.high?'平抽':'杀球';if(b[0].firstElementChild.textContent!==n)b[0].firstElementChild.textContent=n;const m=inc&&me.high?'吊球':'放网';if(b[2].firstElementChild.textContent!==m)b[2].firstElementChild.textContent=m;
+  tip(phase==='serveMe'?'你发球：放网键发短球，其他键发高球':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
+function place(){bird.position.copy(ball.p);const d=ball.p.distanceTo(cam.position),s=Math.max(1.25,d*.24);bird.scale.setScalar(s);if(ball.v.lengthSq()>1e-9){q0.setFromUnitVectors(UP,tmp.copy(ball.v).normalize());bird.quaternion.slerp(q0,.5)}
+  halo.position.copy(ball.p);halo.scale.setScalar(.05*d+.04);birdS.position.set(ball.p.x,.014,ball.p.z);birdS.material.opacity=clamp(1.1-ball.p.y*.12,.35,1);
+  mark.visible=!auto&&phase==='rally';goal.visible=!auto&&manual&&phase==='rally'&&ball.by==='op'&&!!me.plan;if(goal.visible)goal.position.set(me.plan.x,.02,me.plan.z);mark.position.x=aim*2.42;drawTrail(ball.p)}
+function fx(dt){trailPow*=Math.exp(-dt*(ball.kind==='smash'?1.6:.6));flashT=Math.max(0,flashT-dt*9);flash.material.opacity=flashT;flash.scale.setScalar(.25+(1-flashT)*.9);
+  for(const b of bits)if(b.life>0){b.life-=dt*1.3;b.v.multiplyScalar(Math.exp(-dt*4));b.v.y-=dt*1.2;b.position.addScaledVector(b.v,dt);b.rotation.x+=dt*9;b.rotation.y+=dt*7;b.material.opacity=b.life;b.visible=b.life>0}}
+
+/* ---------- 界面与输入 ---------- */
+function start(d){sound();drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();document.activeElement&&document.activeElement.blur()}
+function record(){best.top=Math.max(best.top,stat.top);best.rally=Math.max(best.rally,stat.rally);try{localStorage.setItem('luoyu',JSON.stringify(best))}catch(e){}showBest()}
+function showBest(){$('best').textContent=best.top?`你的纪录：最快杀球 ${best.top} km/h，最长 ${best.rally} 拍`:''}
+function menu(t,p){record();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
+function finish(){const w=score[0]>score[1];menu(w?'赢了':'再来',`${score[0]} : ${score[1]}，最快杀球 ${stat.top} km/h，最长一回合 ${stat.rally} 拍。`);score=[0,0];next()}
+let resume=null;
+function pause(v){if(auto)return;paused=v;$('pause').textContent=v?'继续':'暂停';tipOld='';if(v)tip('已暂停。按 Esc 继续，或再按 Q 回到菜单')}
+$('play').onclick=()=>start(false);$('drill').onclick=()=>start(true);
+$('pause').onclick=()=>{pause(!paused);if(paused&&matchMedia('(pointer:coarse)').matches){tipOld='';tip('已暂停')}quit.hidden=!paused};
+const quit=document.createElement('button');quit.textContent='退出';quit.hidden=true;$('top').prepend(quit);
+quit.onclick=()=>{paused=false;quit.hidden=true;$('pause').textContent='暂停';menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
+$('mute').onclick=()=>{muted=!muted;if(ac)out.gain.value=muted?0:.8;$('mute').textContent=muted?'开声音':'静音'};
+$('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;lv=+b.dataset.l;for(const x of $('lv').children)x.setAttribute('aria-pressed',x===b)};
+for(const b of $('rn').children)b.onclick=()=>{manual=b.dataset.r==='1';for(const x of $('rn').children)x.setAttribute('aria-pressed',x===b)};
+for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.preventDefault();tap(b.dataset.k)});b.addEventListener('click',e=>{if(e.detail===0)tap(b.dataset.k)})}
+const KEY={KeyJ:'smash',Space:'jump',KeyK:'net',KeyL:'lift'},dn={};
+addEventListener('keydown',e=>{if(auto)return;if(e.code==='Escape'){$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
+  if(KEY[e.code]&&!(e.code==='Space'&&e.target.tagName==='BUTTON')){e.preventDefault();if(!e.repeat){if(e.code!=='Space')src='key';tap(KEY[e.code])}}dn[e.code]=1;ka()});
+addEventListener('keyup',e=>{delete dn[e.code];ka()});
+const ka=()=>{dir.x=(dn.KeyD||dn.ArrowRight?1:0)-(dn.KeyA||dn.ArrowLeft?1:0);dir.z=(dn.KeyS||dn.ArrowDown?1:0)-(dn.KeyW||dn.ArrowUp?1:0)};
+const cv=$('gl'),stick=$('stick');let tid=null,tx0=0,ty0=0;
+const letGo=()=>{tid=null;dir.x=dir.z=0;stick.hidden=true};
+cv.addEventListener('pointerdown',e=>{if(auto)return;if(e.pointerType==='mouse'){src='mouse';aim=clamp((e.clientX/innerWidth-.5)*2.6,-1,1);tap(e.button===2?'net':e.button===1?'lift':'smash')}
+  else if(tid===null){src='key';tid=e.pointerId;tx0=e.clientX;ty0=e.clientY;stick.style.left=tx0+'px';stick.style.top=ty0+'px';stick.firstElementChild.style.transform='';stick.hidden=false}});
+addEventListener('pointermove',e=>{if(auto)return;if(e.pointerType==='mouse'){if(e.target===cv&&Math.abs(e.movementX)+Math.abs(e.movementY)>1){src='mouse';aim=clamp((e.clientX/innerWidth-.5)*2.6,-1,1)}}
+  else if(e.pointerId===tid){let x=(e.clientX-tx0)/50,y=(e.clientY-ty0)/50;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}dir.x=x;dir.z=y;stick.firstElementChild.style.transform=`translate(${x*42}px,${y*42}px)`}});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===tid)letGo()});
+addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&!auto)$('pause').click()});
+addEventListener('blur',()=>{for(const k in dn)delete dn[k];ka();letGo()});
+function size(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();showBest();next();requestAnimationFrame(frame);
+window.luoyu={dir,set man(v){manual=v},tap,start,tick,me,op,ball,get s(){return{phase,score,rally,stat,auto,wait}},set aim(v){aim=v;src='mouse'},set lv(v){lv=v},pause:v=>paused=v,draw:()=>ren.render(sc,cam),V};
+}
+</script></body></html>
