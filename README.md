@@ -4,7 +4,7 @@
 
 ## 开始玩
 
-下载整个仓库，用浏览器打开 `index.html` 即可，不需要安装或联网。`index.html`、`three.min.js` 和 `models` 文件夹要放在一起，缺了就打不开。
+下载整个仓库，用浏览器打开 `index.html` 即可，不需要安装或联网。`index.html`、`three.min.js` 和 `js`、`css`、`models` 三个文件夹要放在一起，缺了就打不开。
 
 - **开始比赛**：和电脑对手打一局。第一次玩会先进入新手教学。
 - **只练杀球**：对手一直喂高球，不计分。
@@ -58,17 +58,31 @@
 
 | 文件 | 内容 |
 |---|---|
-| `index.html` | 游戏的全部代码：画面、球馆、物理、对手和音效 |
+| `index.html` | 网页本身：按钮和文字，以及各个文件的加载顺序 |
+| `css/style.css` | 界面样式 |
+| `js/core.js` | 小工具、球场尺寸、球的飞行计算 |
+| `js/sound.js`、`js/sound-data.js` | 声音的播放和音量；录音数据 |
+| `js/render.js` | 渲染器、画质和建模工具 |
+| `js/characters.js` | 三位对手和裁判的外形、名字和配色，球拍 |
+| `js/venues.js` | 三座球馆 |
+| `js/effects.js` | 羽毛球、拖影、瞄准标记和彩带 |
+| `js/opponent.js` | 三档难度，对手的动作和打球判断 |
+| `js/player.js` | 第一人称的双手和挥拍动作 |
+| `js/match.js` | 比赛状态、计分和发球规则 |
+| `js/tutorial.js` | 新手教学 |
+| `js/shots.js` | 击球时机和各种球路，包括劈吊和假放真推 |
+| `js/loop.js` | 每一帧的移动、镜头和画面更新 |
+| `js/ui.js` | 菜单、设置、暂停和键盘、鼠标、触屏操作 |
 | `three.min.js` | 3D 图形库 [Three.js](https://threejs.org/) r128，MIT 许可 |
 | `models/people.js` | 三位对手的人物模型 |
 | `models/hand.js`、`models/hand-left.js` | 自己的右手和左手 |
 | `models/player.js` | 球拍和其他模型 |
-| `audio/杀球.wav`、`高远球.wav`、`挑球.wav`、`平抽.wav`、`劈吊.wav`、`吊球.wav`、`放网.wav` | 七种击球声的原始文件。游戏用的是网页里内置的声音，不读取这些文件，没有它们也能正常玩 |
+| `audio/杀球.wav`、`高远球.wav`、`挑球.wav`、`平抽.wav`、`劈吊.wav`、`吊球.wav`、`放网.wav` | 七种击球声的原始文件。游戏用的是 `js/sound-data.js` 里内置的声音，不读取这些文件，没有它们也能正常玩 |
 | `audio/杀球-慢.wav`、`杀球-中.wav`、`杀球-快.wav` | 慢、中、快三种球速下的杀球声，方便试听 |
-| `audio/` 里的其他文件、`sound-preview.html` | 早期的音效试听，游戏运行时用不到 |
+| `audio/` 里英文名的文件 | `cheer` 是欢呼声，其余是早期试做的音效，游戏运行时都不读取 |
 | `models/*.blend`、`models/*.py` | Blender 源文件和生成脚本，游戏运行时用不到 |
 
-没有构建步骤，改完 `index.html` 刷新页面就能看到效果。
+没有构建步骤，改完文件刷新页面就能看到效果。各个 `js` 文件按 `index.html` 里的顺序加载，共用同一套变量，所以新文件里的名字不要和已有的重复。加新功能时，在 `js` 里新建一个文件，再到 `index.html` 里加一行，一般放在 `js/ui.js` 前面。
 
 ## 素材来源
 
