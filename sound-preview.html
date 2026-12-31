@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>落羽 · 音效试听</title>
+<style>
+*{box-sizing:border-box}
+body{background:#092e2b;color:#fffaf0;font:16px/1.6 system-ui;margin:0}
+main{max-width:760px;margin:6vh auto;padding:20px}
+header,section,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:32px;margin:12px 0}
+header,footer{justify-content:space-between}
+section{border-top:1px solid #ffffff30;padding:20px 0}
+strong{flex:1;font-size:19px}
+a,small{color:#b0cbc2;font-size:14px}
+button{font:inherit;font-weight:600;padding:9px 18px;background:#21504a;color:inherit;border:0;border-radius:9px;cursor:pointer}
+button:last-of-type{background:#d1fa82;color:#12372d}
+button:hover,button:focus-visible{outline:2px solid white;outline-offset:3px}
+button.active{background:#ffba81;color:#152e29}
+footer{margin:18px 0}
+input{accent-color:#ccf681}
+@media(max-width:540px){section{gap:9px}button{padding:8px 12px}strong{flex-basis:100%}}
+</style>
+<main>
+<header><small>落羽　/　声音工作室</small><a href="preview.html">进入游戏预览 ↗</a></header>
+<h1>球场音效试听</h1>
+<footer><label><input type="checkbox" id="far"> 从对面球场击球</label><button id="stop">停止播放</button></footer>
+<div id="tracks"></div>
+<small>试听使用游戏内的混音。下载文件为独立音效，未叠加距离效果。</small>
+</main>
+<script src="audio/samples.js"></script>
+<script src="audio/court.js"></script>
+<script>
+let current,timer;
+function stopPlayback(){
+  clearTimeout(timer);
+  current?.close();
+  document.querySelector('.active')?.classList.remove('active');
+}
+document.querySelector('#stop').onclick=stopPlayback;
+for(const [key,label] of Object.entries({net:'放网',drive:'平抽',lift:'高远球',smash:'杀球',cheer:'得分欢呼'})){
+  const row=document.createElement('section');
+  row.innerHTML='<strong>'+label+'</strong><button>▶ 原版</button><button>▶ 新版</button>';
+  row.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
+    stopPlayback();
+    current=createCourtAudio(i===0);
+    current.sound();
+    if(key==='cheer')current.cheer(.6);
+    else current.hitSound(key,1,document.querySelector('#far').checked);
+    button.classList.add('active');
+    timer=setTimeout(stopPlayback,key==='cheer'?3200:1100);
+  });
+  for(const ext of ['wav','mp3']){
+    const link=document.createElement('a');
+    link.href='audio/'+key+'.'+ext;
+    link.download=key+'.'+ext;
+    link.textContent=ext.toUpperCase();
+    row.append(link);
+  }
+  document.querySelector('#tracks').append(row);
+}
+</script>
+</html>
