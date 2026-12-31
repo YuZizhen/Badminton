@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>落羽</title>
 <meta name="claude:search" content="第一人称 3D 羽毛球游戏。玩家用键盘、鼠标或触屏自己跑位、起跳，选择杀球、放网、挑高球，踩准时机击球，和电脑对手打 11 分制比赛或练习杀球。夜场球馆画面，抬头追球、挥拍拖影。First-person badminton game.">
 <style>
-:root{--ink:#f4f7f2;--court:#1f7a5c;--hot:#ff5a36;--deep:#070a12}
+/* 四边留出刘海和底部横条的位置 */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--ink:#f4f7f2;--court:#1f7a5c;--hot:#ff5a36;--deep:#070a12}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;color-scheme:dark;background:var(--deep);color:var(--ink);font:16px/1.5 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -19,10 +20,10 @@ body.play.mouse #pad{pointer-events:none}
 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none}
-#score{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#070a12cc;border-radius:8px;padding:4px 16px;font-size:15px;white-space:nowrap}
+#score{position:absolute;top:calc(12px + var(--st));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#070a12cc;border-radius:8px;padding:4px 16px;font-size:15px;white-space:nowrap}
 #score b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
 #score .on{color:#ffd166}
-#top{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:auto}
+#top{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));display:flex;gap:8px;pointer-events:auto}
 #top button{background:#070a12cc;border-radius:8px;padding:0 12px;font-size:14px}
 #call{position:absolute;left:0;right:0;top:36%;text-align:center;font-weight:900;font-size:clamp(30px,6vw,52px);line-height:1.1;text-shadow:0 2px 16px #000;opacity:0}
 #call small{display:block;font-size:17px;font-weight:600;margin-top:6px}
@@ -31,22 +32,27 @@ body.play.mouse #pad{pointer-events:none}
 #ring{position:absolute;left:0;top:0;width:60px;height:60px;margin:-30px;border:3px solid #fff;border-radius:50%;opacity:0}
 #arrow{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#arrow::before{content:"";position:absolute;left:-15px;top:-72px;border:15px solid transparent;border-top:0;border-bottom:24px solid #ffd166}
 #jcue{position:absolute;left:0;top:0;font-weight:900;font-size:30px;line-height:1;color:#5fe3ff;text-shadow:0 0 10px #000;opacity:0}
-#stick{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #ffffff66;background:#070a1255}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa}
+#stick{position:absolute;left:calc(92px + var(--sl));top:calc(100% - 88px - var(--sb)*.6);display:none;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #ffffff66;background:#070a1255}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa;color:#0a0e18;font-size:14px;font-weight:700;font-style:normal;line-height:50px;text-align:center}#stick.held{display:block}
 #tip{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#070a12cc;border-radius:8px;padding:8px 14px;font-size:15px;width:max-content;max-width:92vw;text-align:center}
-#pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:22px;display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
+#tip:empty{display:none}
+#pad{position:absolute;right:max(14px,var(--sr));bottom:calc(16px + var(--sb)*.6);display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
 #pad button{width:76px;height:76px;border-radius:50%;background:#0c1322d9;border:2px solid #ffffff55;font-weight:700;font-size:17px;line-height:1.2;padding:0}
 #pad button:first-child{width:92px;height:92px;background:var(--hot);border-color:#fff;color:#1c0500;font-size:21px}
 #pad button.cue{background:#5fe3ff;color:#06222a;border-color:#fff}
 #pad button:active{transform:scale(.93)}
 #pad small{display:block;font-size:13px;font-weight:500}
-@media(max-width:600px){#score{left:12px;transform:none;gap:8px;padding:4px 10px;font-size:13px}#score b{font-size:24px}#top button{padding:0 10px}}
-@media(pointer:coarse){#pad small{display:none}#pad{display:grid;grid-template-columns:auto auto;justify-items:center;align-items:center;direction:rtl}#tip{bottom:auto;top:66px}}
+@media(max-width:600px){#score{left:calc(12px + var(--sl));transform:none;gap:8px;padding:4px 10px;font-size:13px}#score b{font-size:24px}#top button{padding:0 10px}}
+@media(pointer:coarse){#pad button{position:relative;direction:ltr}#pad button span{display:block}#pad button:not([data-k=jump])::before,#pad button:not([data-k=jump])::after{position:absolute;top:50%;margin-top:-15px;font:700 22px/26px system-ui,sans-serif;opacity:.6}#pad button:not([data-k=jump])::before{content:"‹";left:6px}#pad button:not([data-k=jump])::after{content:"›";right:6px}#pad .held{border-color:#ffd166;box-shadow:0 0 0 4px #ffd16666}#pad .held.l::before,#pad .held.r::after{opacity:1;color:#ffd166}#pad .held.l::after,#pad .held.r::before{opacity:.15}
+#stick{display:block}#pad small{display:none}#pad{display:grid;grid-template-columns:auto auto;justify-items:center;align-items:center;direction:rtl}#pad [data-k=jump]{grid-area:1/1}#pad [data-k=smash]{grid-area:2/1}#pad [data-k=net]{grid-area:2/2}#pad [data-k=lift]{grid-area:3/1}#tip{bottom:auto;top:calc(66px + var(--st))}}
+/* 手机横屏：比分和提示靠左上，中间留给球 */
+@media(orientation:landscape) and (max-height:520px){#score{left:calc(12px + var(--sl));transform:none;gap:8px;padding:4px 12px;font-size:14px}#score b{font-size:24px}#tip{left:calc(12px + var(--sl));top:calc(62px + var(--st));bottom:auto;transform:none;max-width:32vw;padding:6px 12px;font-size:14px;text-align:left}#call{top:30%;font-size:38px}#pad button{background:#0c1322a6}#pad button:first-child{background:#ff5a36e6}}
+@media(orientation:landscape) and (max-height:340px){#pad{gap:8px}#pad button{width:64px;height:64px}#pad button:first-child{width:78px;height:78px}#pad [data-k=jump]{width:60px;height:60px}}
 @media(prefers-reduced-motion:reduce){#call.go{animation-timing-function:steps(1,end)}}
 </style>
 <div id="hud" hidden>
   <div id="score"><span id="n0">你</span><b id="s0">0</b><b>:</b><b id="s1">0</b><span id="n1">对手</span></div>
   <div id="top"><button id="mute">静音</button><button id="pause">暂停</button></div>
-  <div id="ring"></div><div id="arrow"></div><div id="jcue">跳</div><div id="stick" hidden><i></i></div><div id="call" role="status"></div><div id="tip"></div>
+  <div id="ring"></div><div id="arrow"></div><div id="jcue">跳</div><div id="stick"><i>跑位</i></div><div id="call" role="status"></div><div id="tip"></div>
   <div id="pad">
     <button data-k="smash"><span>杀球</span><small>J</small></button>
     <button data-k="jump"><span>跳</span><small>空格</small></button>
@@ -62,6 +68,8 @@ body.play.mouse #pad{pointer-events:none}
 #pz button{min-height:54px;border-radius:8px;background:#ffffff1f;font-weight:700;font-size:17px}
 #pz #go{background:var(--hot);color:#1c0500}
 #pz p{margin:4px 0 0;font-size:14px}
+@media(pointer:coarse){#pz p{display:none}}
+@media(orientation:landscape) and (max-height:520px){#pz h2{font-size:30px;margin:0 0 4px}#pz button{min-height:50px}}
 </style>
 <div id="pz" role="dialog" aria-label="暂停" hidden><div><h2>暂停</h2><button id="go">继续</button><button id="mute2">静音</button><button id="quit">返回主界面</button><p>按 Esc 也可以继续</p></div></div>
 
@@ -77,6 +85,11 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
 .acts button{flex:1;border-radius:8px;min-height:54px;font-weight:800;font-size:18px;background:var(--court)}
 .acts button:first-child{background:var(--hot);color:#1c0500}
 #menu ul{list-style:none;margin:0;padding:0;font-size:15px;display:grid;gap:4px}
+#menu .tc{display:none}
+@media(pointer:coarse){#menu .pc{display:none}#menu .tc{display:block}}
+@media(orientation:portrait) and (max-width:600px){#menu{padding:20px 20px calc(20px + var(--sb));background:linear-gradient(0deg,#070a12f2,#070a12d9 50%,#070a1200 78%)}}
+/* 手机横屏：左边标题和说明，右边按钮，一屏放完 */
+@media(orientation:landscape) and (max-height:520px){#menu{padding:14px calc(24px + var(--sr)) calc(14px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(90deg,#070a12e6,#070a12b3)}#menu>div{width:100%;max-width:860px;margin:auto;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto auto 1fr;column-gap:32px}#menu h1{grid-area:1/1;font-size:clamp(44px,17vh,68px);margin:0 0 6px}#menu #mp{grid-area:2/1/4/2;margin:0 0 10px;font-size:15px}#menu ul{grid-area:4/1;font-size:14px}#lv{grid-area:1/2;align-self:end}#rn{grid-area:2/2}.acts{grid-area:3/2;margin:0}}
 </style>
 <div id="menu"><div>
   <h1 id="mt">落羽</h1>
@@ -84,7 +97,7 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
   <div id="lv" role="group" aria-label="难度"><button data-l="0" aria-pressed="true">新手</button><button data-l="1" aria-pressed="false">球馆高手</button><button data-l="2" aria-pressed="false">职业</button></div>
   <div id="rn" class="seg" role="group" aria-label="跑位方式"><button data-r="1" aria-pressed="true">自己跑位</button><button data-r="0" aria-pressed="false">自动跑位</button></div>
   <div class="acts"><button id="play">开始比赛</button><button id="drill">只练杀球</button></div>
-  <ul><li>电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li>鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li>手机：左手拖动摇杆跑位，出手时推向哪边就打哪边</li><li id="best"></li></ul>
+  <ul><li class="pc">电脑：W A S D 跑位，空格起跳，J 杀球　K 放网　L 高球；出手时按住 A / D 打左右</li><li class="pc">鼠标：出手时往左移打左边，往右移打右边；左键杀球、右键放网、中键高球</li><li class="tc">左手推摇杆跑位；右手按住杀球、放网或高球，左右滑选方向，光圈变红时松手</li><li id="best"></li></ul>
 </div></div>
 
 <script src="three.min.js"></script>
@@ -455,10 +468,11 @@ function strike(kind,q){const pl=me.plan,D=pl.d;me.pend=null;
     say(jh>.2&&q>.6?(q>.9?'完美跳杀':'跳杀'):q>.9?'完美':q>.6?'漂亮':'蹭到了',kmh+' km/h')}
   else if(s.name==='net'){trailPow=.18;hush();whip=.1;if(q>.9){slow=.5;slowK=.55;say('贴网')}}
   else{trailPow=.45;whip=.12;if(q>.9)say(s.name==='drive'?'平抽':'好球')}}
-function tap(kind){if(paused)return;if(kind==='jump'){jump();return}
+function tap(kind,at){if(paused)return; // at：按下那一刻的球时间，轻点时按它算时机
+  if(kind==='jump'){jump();return}
   if(phase==='serveMe'){if(wait>0||me.x*court<.15)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=V(me.x+.2,1.05,me.z-.6);ball.p.copy(p);me.side=1;me.high=false;const x=serveX()+rnd(-.2,.2);launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;hitSound('lift',.7);return}
   if(phase!=='rally'||ball.by!=='op'||!me.plan||me.pend||me.cool>0)return;
-  const ts=LV[lv].ts,e=(ball.t-me.plan.t)/ts+.04;
+  const ts=LV[lv].ts,e=((at??ball.t)-me.plan.t)/ts+.04;
   if(e<-.36){if(me.plan.t-ball.t<1.2){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(me.plan.c);burst(900,.12,.2);say('早了')}return}
   if(e>.17)return;const a=Math.abs(e);me.pend={kind,q:a<.065?1:a<.125?.7:.3,t:Math.max(ball.t+.035,me.plan.t-.09)}}
 function opHit(){const d=LV[lv],p=ball.p.clone(),r=op.plan.k;op.sw=0;op.c.copy(p);let v,k;
@@ -541,13 +555,13 @@ function arms(dt,inc,l){ // 球拍先收在画面外，再劈进来
   lpos.lerp(LP,1-Math.exp(-dt*(me.sw<.2?20:12)));lhand.position.copy(lpos);lhand.rotation.set(-.35,.3,-.25);span(larm,V(lpos.x-.16,lpos.y-.34,lpos.z+.22),lpos.clone().add(V(-.005,-.03,.01)));
 }
 const ring=$('ring');
-const arrow=$('arrow'),jcue=$('jcue'),jb=$('pad').children[1];let src='key',still=9;
+const touch=matchMedia('(pointer:coarse)').matches,arrow=$('arrow'),jcue=$('jcue'),jb=$('pad').children[1];let src='key',still=9,hold=null;
 let lastT=performance.now();
 function frame(now){requestAnimationFrame(frame);let real=Math.min(.05,(now-lastT)/1000);lastT=now;if(paused)real=0;tick(real);ren.render(sc,cam)}
 function tick(real){
   if(freeze>0){freeze-=real;view(0);arms(real,false,9);fx(real);place();return}
   slow=Math.max(0,slow-real);let dt=real*LV[lv].ts*(slow>0?slowK:1);
-  if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));else if((still+=real)>.18)aim*=Math.exp(-real*3.5); // 鼠标停下后，瞄准慢慢回到中间
+  if(src==='touch'){if(hold){if(phase==='rally'&&ball.by==='op'&&me.plan&&(ball.t-me.plan.t)/LV[lv].ts>.09)fire()}else if(!me.pend)aim*=Math.exp(-real*6)}else if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));else if((still+=real)>.18)aim*=Math.exp(-real*3.5); // 鼠标停下后，瞄准慢慢回到中间
   for(let r=dt;r>0;r-=1/90)step(Math.min(r,1/90));
   me.sw+=real;const inc=phase==='rally'&&ball.by==='op'&&me.plan&&me.sw>.12,l=inc?me.plan.t-ball.t:9;
   view(real);arms(real,inc&&l>-.2,l);poseOp(dt);fx(real);place();
@@ -559,7 +573,7 @@ function tick(real){
     jcue.style.transform=`translate(${X+46}px,${Y-15}px)`}else{ring.style.opacity=0;arrow.style.opacity=0}
   const jn=inc&&manual&&me.high&&!me.plan.jh&&me.jy===0?ball.t-me.plan.jt:9,ju=jn>-.1&&jn<.1;jcue.style.opacity=ju&&!me.pend?1:0;jb.classList.toggle('cue',ju);jb.hidden=!manual;
   const b=$('pad').children,n=inc&&!me.high?'平抽':'杀球';if(b[0].firstElementChild.textContent!==n)b[0].firstElementChild.textContent=n;const m=inc&&me.high?'吊球':'放网';if(b[2].firstElementChild.textContent!==m)b[2].firstElementChild.textContent=m;
-  tip(phase==='serveMe'?'你发球：放网键发短球，其他键发高球':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
+  tip(phase==='serveMe'?touch?'你发球：按住“放网”发短球、“高球”发高球，左右滑选落点，松手发出':'你发球：放网键发短球，其他键发高球':touch&&phase==='rally'&&!drill&&score[0]+score[1]===1&&rally<6?'按住击球键左右滑，松手就往那边打':(drill||score[0]+score[1]<2)&&phase==='rally'&&rally<4?(manual?(me.high&&inc&&!far?'出现“跳”就起跳，光圈变红再杀':'跟着黄色箭头跑，箭头消失就是到位了'):'光圈收到最小、变红时出手'):'')}
 function place(){bird.position.copy(ball.p);const d=ball.p.distanceTo(cam.position),s=Math.max(1.25,d*.24);bird.scale.setScalar(s);if(ball.v.lengthSq()>1e-9){q0.setFromUnitVectors(UP,tmp.copy(ball.v).normalize());bird.quaternion.slerp(q0,.5)}
   halo.position.copy(ball.p);halo.scale.setScalar(.05*d+.04);birdS.position.set(ball.p.x,.014,ball.p.z);birdS.material.opacity=clamp(1.1-ball.p.y*.12,.35,1);
   mark.visible=!auto&&(phase==='rally'||phase==='serveMe');zone.visible=!auto&&!drill&&(phase==='serveMe'||phase==='serveOp');if(zone.visible){const k=phase==='serveMe'?-1:1;zone.position.set(k*court*1.295,.015,k*4.34)}goal.visible=!auto&&manual&&phase==='rally'&&ball.by==='op'&&!!me.plan;if(goal.visible)goal.position.set(me.plan.x,.02,me.plan.z);mark.position.x=phase==='serveMe'?serveX():aim*2.42;drawTrail(ball.p)}
@@ -567,7 +581,7 @@ function fx(dt){trailPow*=Math.exp(-dt*(ball.kind==='smash'?1.6:.6));flashT=Math
   for(const b of bits)if(b.life>0){b.life-=dt*1.3;b.v.multiplyScalar(Math.exp(-dt*4));b.v.y-=dt*1.2;b.position.addScaledVector(b.v,dt);b.rotation.x+=dt*9;b.rotation.y+=dt*7;b.material.opacity=b.life;b.visible=b.life>0}}
 
 /* ---------- 界面与输入 ---------- */
-function start(d){sound();drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;court=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();grab();document.activeElement&&document.activeElement.blur()}
+function start(d){sound();stick.hidden=!manual;drill=d;auto=false;paused=false;score=[0,0];stat={top:0,rally:0};server=1;court=1;aim=0;$('menu').hidden=true;$('hud').hidden=false;next();wait=1.3;hud();grab();document.activeElement&&document.activeElement.blur()}
 function record(){best.top=Math.max(best.top,stat.top);best.rally=Math.max(best.rally,stat.rally);try{localStorage.setItem('luoyu',JSON.stringify(best))}catch(e){}showBest()}
 function showBest(){$('best').textContent=best.top?`你的纪录：最快杀球 ${best.top} km/h，最长 ${best.rally} 拍`:''}
 function menu(t,p){record();$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;auto=true;drill=false;grab();ring.style.opacity=arrow.style.opacity=jcue.style.opacity=0;letGo()}
@@ -578,31 +592,40 @@ function grab(){const on=!auto&&!paused;document.body.classList.toggle('play',on
 document.addEventListener('pointerlockchange',()=>{if(locked()&&(auto||paused)){document.exitPointerLock();return}if(!locked()&&!auto&&!paused){esc=performance.now();$('pause').click()}});
 for(const n of['pointerdown','pointermove'])addEventListener(n,e=>document.body.classList.toggle('mouse',e.pointerType==='mouse'),true);
 let resume=null;
-function pause(v){if(auto)return;paused=v;grab();$('pz').hidden=!v;$('pause').textContent=v?'继续':'暂停'}
+function pause(v){if(auto)return;drop();paused=v;grab();$('pz').hidden=!v;$('pause').textContent=v?'继续':'暂停'}
 $('play').onclick=()=>start(false);$('drill').onclick=()=>start(true);
 $('pause').onclick=()=>pause(!paused);$('go').onclick=()=>pause(false);
 const quit=$('quit');quit.onclick=()=>{paused=false;$('pz').hidden=true;$('pause').textContent='暂停';menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
 $('mute').onclick=()=>{muted=!muted;if(ac)out.gain.value=muted?0:.8;$('mute').textContent=$('mute2').textContent=muted?'开声音':'静音'};$('mute2').onclick=()=>$('mute').click();
 $('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;lv=+b.dataset.l;for(const x of $('lv').children)x.setAttribute('aria-pressed',x===b)};
 for(const b of $('rn').children)b.onclick=()=>{manual=b.dataset.r==='1';for(const x of $('rn').children)x.setAttribute('aria-pressed',x===b)};
-for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.preventDefault();tap(b.dataset.k)});b.addEventListener('click',e=>{if(e.detail===0)tap(b.dataset.k)})}
+for(const b of $('pad').children){b.addEventListener('pointerdown',e=>{e.preventDefault();if(e.pointerType==='mouse'||b.dataset.k==='jump'){tap(b.dataset.k);return}if(auto||paused)return;drop();src='touch';aim=0;hold={b,id:e.pointerId,x:e.clientX,at:ball.t,plan:me.plan,dx:0};b.classList.add('held')});b.addEventListener('click',e=>{if(e.detail===0)tap(b.dataset.k)})}
+// 触屏：按住击球键左右滑选方向，松手出手；一直按着不放，最后一刻自动打出去
+const face=()=>{const c=hold.b.classList;c.toggle('l',aim<-.12);c.toggle('r',aim>.12);hold.b.firstElementChild.style.transform=`translateX(${aim*4}px)`};
+function drop(){if(!hold)return;hold.b.classList.remove('held','l','r');hold.b.firstElementChild.style.transform='';hold=null}
+function fire(){const h=hold;drop();tap(h.b.dataset.k,Math.abs(h.dx)<12&&(ball.t-h.at)/LV[lv].ts<.18&&h.plan&&h.plan===me.plan?h.at:undefined)}
+addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id)return;hold.dx=e.clientX-hold.x;const a=Math.max(0,Math.abs(hold.dx)-8)/52;aim=Math.sign(hold.dx)*Math.min(1,a);face()});
+addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)fire()});
+addEventListener('pointercancel',e=>{if(hold&&e.pointerId===hold.id)drop()});
 const KEY={KeyJ:'smash',Space:'jump',KeyK:'net',KeyL:'lift'},dn={};
 addEventListener('keydown',e=>{if(auto)return;if(e.code==='Escape'){if(performance.now()-esc>300)$('pause').click();return}if(paused&&e.code==='KeyQ'){quit.click();return}
   if(KEY[e.code]&&!(e.code==='Space'&&e.target.tagName==='BUTTON')){e.preventDefault();if(!e.repeat){if(e.code!=='Space'&&!(src==='mouse'&&still<.5))src='key';tap(KEY[e.code])}}dn[e.code]=1;ka()});
 addEventListener('keyup',e=>{delete dn[e.code];ka()});
 const ka=()=>{dir.x=(dn.KeyD||dn.ArrowRight?1:0)-(dn.KeyA||dn.ArrowLeft?1:0);dir.z=(dn.KeyS||dn.ArrowDown?1:0)-(dn.KeyW||dn.ArrowUp?1:0)};
 const cv=$('gl'),stick=$('stick');let tid=null,tx0=0,ty0=0;
-const letGo=()=>{tid=null;dir.x=dir.z=0;stick.hidden=true};
+const knob=stick.firstElementChild,center=()=>{tid=null;dir.x=dir.z=0;stick.classList.remove('held');stick.style.left=stick.style.top=knob.style.transform=''},letGo=()=>{drop();center()}; // 松手后摇杆回到左下角
+const push=e=>{let x=(e.clientX-tx0)/50,y=(e.clientY-ty0)/50;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}dir.x=x;dir.z=y;knob.style.transform=`translate(${x*42}px,${y*42}px)`};
 cv.addEventListener('pointerdown',e=>{if(auto)return;if(e.pointerType==='mouse'){if(!locked())grab();if(src!=='mouse'){src='mouse';aim=0}tap(e.button===2?'net':e.button===1?'lift':'smash')}
-  else if(tid===null){src='key';tid=e.pointerId;tx0=e.clientX;ty0=e.clientY;stick.style.left=tx0+'px';stick.style.top=ty0+'px';stick.firstElementChild.style.transform='';stick.hidden=false}});
+  else if(manual&&tid===null&&e.clientX<innerWidth*.6){src='touch';tid=e.pointerId;stick.classList.add('held');const b=stick.getBoundingClientRect();tx0=b.left+b.width/2;ty0=b.top+b.height/2;
+    if(Math.hypot(e.clientX-tx0,e.clientY-ty0)>75){tx0=e.clientX;ty0=e.clientY;stick.style.left=tx0+'px';stick.style.top=ty0+'px'}push(e)}});
 addEventListener('pointermove',e=>{if(auto)return;if(e.pointerType==='mouse'){const m=e.movementX;if(Math.abs(m)>1&&!paused){if(src!=='mouse'){src='mouse';aim=0}aim=clamp(aim+m/130,-1,1);still=0}} // 看鼠标往哪边移，不看指针在哪
-  else if(e.pointerId===tid){let x=(e.clientX-tx0)/50,y=(e.clientY-ty0)/50;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}dir.x=x;dir.z=y;stick.firstElementChild.style.transform=`translate(${x*42}px,${y*42}px)`}});
-for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===tid)letGo()});
+  else if(e.pointerId===tid)push(e)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===tid)center()});
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&!auto)$('pause').click()});
 addEventListener('blur',()=>{for(const k in dn)delete dn[k];ka();letGo()});
 function size(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
-addEventListener('resize',size);size();showBest();next();requestAnimationFrame(frame);
+addEventListener('resize',size);addEventListener('orientationchange',()=>{letGo();setTimeout(size,300)});size();showBest();next();requestAnimationFrame(frame);
 window.luoyu={dir,set man(v){manual=v},tap,start,tick,me,op,ball,get s(){return{court,server,phase,score,rally,stat,auto,wait}},set aim(v){aim=v;src='mouse'},set lv(v){lv=v},pause:v=>paused=v,draw:()=>ren.render(sc,cam),cam,sc,LV,V};
 }
 </script></body></html>
