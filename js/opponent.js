@@ -73,7 +73,7 @@ function poseOp(dt){if(dt<=0)dt=1e-5;op.sw+=dt;op.hop+=dt;const b=op.b,A=op.act,
   const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(op.le,op.ty,op.ro,'YXZ')),at3=(x,y,z)=>V(x,y,z).applyQuaternion(q).add(P);
   b.torso.position.copy(P);b.torso.quaternion.copy(q);b.hip.position.copy(P);b.hip.rotation.set(op.le*.35,op.hy+(op.ty-op.hy)*.25,0,'YXZ');
   const nk=at3(0,.5,-.004),hd=at3(0,.672,.03);span(b.neck,nk,V().copy(hd).add(V(0,-.05,-.008)));b.head.position.copy(hd);
-  {const t=auto?V(1,.46,3):ball.p,dx=t.x-hd.x,dz=Math.max(.35,t.z-hd.z),yw=clamp(Math.atan2(dx,dz),op.ty-1.15,op.ty+1.15),pt=clamp(Math.atan2(t.y-hd.y,Math.hypot(dx,dz)),-.55,.8),k=rq(14);b.head.rotation.order='YXZ';b.head.rotation.y=mix(b.head.rotation.y,yw,k);b.head.rotation.x=mix(b.head.rotation.x,-pt*.85,k)}
+  {const t=showing()?V(1,.46,3):ball.p,dx=t.x-hd.x,dz=Math.max(.35,t.z-hd.z),yw=clamp(Math.atan2(dx,dz),op.ty-1.15,op.ty+1.15),pt=clamp(Math.atan2(t.y-hd.y,Math.hypot(dx,dz)),-.55,.8),k=rq(14);b.head.rotation.order='YXZ';b.head.rotation.y=mix(b.head.rotation.y,yw,k);b.head.rotation.x=mix(b.head.rotation.x,-pt*.85,k)}
   // 腿
   b.legs.forEach((g,i)=>{const f=ft[i],s=i?1:-1,a=V(s*.085,-.05,0).applyAxisAngle(UP,op.hy).add(P),n=V(f.x,(b.mt?b.mt.ank:.078)+f.y+Math.max(0,Math.sin(f.pit))*.13+Math.max(0,-Math.sin(f.pit))*.03,f.z);const kd=V(Math.sin(f.yaw)+s*.12,.1,Math.cos(f.yaw));const m=ik(a,n,.43,.43,kd);
     span(g.a,a,m);span(g.b,m,n);g.k.position.copy(m);g.f.position.copy(n);g.f.rotation.set(f.pit,f.yaw,0,'YXZ');g.f.translateY(-.03);g.f.translateZ(.045)});
@@ -90,7 +90,7 @@ function poseOp(dt){if(dt<=0)dt=1e-5;op.sw+=dt;op.hop+=dt;const b=op.b,A=op.act,
   let lt=ps.o?ps.o.clone().applyQuaternion(ry).add(SL):null;if(T==='serve'&&tau<0)lt=ball.p.clone().add(V(.05,-.03,-.03));else if(!lt)lt=SL.clone().add(V(.1,-.2,.3));else if(on&&(T==='smash'||T==='over')&&tau<-.12&&tau>-.7)lt.lerp(SL.clone().addScaledVector(V().subVectors(ball.p,SL).normalize(),.5),.6); // 左手指球
   op.lh.lerp(lt.sub(SL).applyQuaternion(iq),rq(on?22:12));const LH=op.lh.clone().applyQuaternion(ry).add(SL),LE=ik(SL,LH,.29,.26,V(.7,-.7,-.25).applyQuaternion(ry)),ar1=b.arms[1];span(ar1.a,SL,LE);span(ar1.b,LE,LH);ar1.s.position.copy(SL);ar1.e.position.copy(LE);
   tmp.subVectors(LH,LE).normalize();b.lh.position.copy(LH).addScaledVector(tmp,.035);b.lh.quaternion.setFromUnitVectors(UP,tmp);qa.setFromAxisAngle(YA,.4);b.lh.quaternion.multiply(qa);
-  if(b.sync){b.raw={hold:T==='serve'&&tau<0&&phase==='serveOp'&&!auto?ball.p:null,SR,H,dd,SL,LH,P,q,pr:op.pole.clone().applyQuaternion(ry),pl:V(.7,-.7,-.25).applyQuaternion(ry)};b.sync()}
+  if(b.sync){b.raw={hold:T==='serve'&&tau<0&&phase==='serveOp'&&!showing()?ball.p:null,SR,H,dd,SL,LH,P,q,pr:op.pole.clone().applyQuaternion(ry),pl:V(.7,-.7,-.25).applyQuaternion(ry)};b.sync()}
   op.head=H.clone().addScaledVector(dd,HEAD);op.sh.position.set(P.x,.013,P.z);op.sh.scale.setScalar(1-Math.min(.35,jy*.5));op.info={type:T,tau,on,jy,mal:A&&A.mal,bh:A&&A.bh}}
 
 /* ---------- 对手怎么判断和回球 ---------- */

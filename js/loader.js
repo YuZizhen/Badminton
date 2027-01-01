@@ -8,7 +8,7 @@ const FILES=[
   ['models/hand-left.js',353],
   ['models/people.js',1261],
   ['js/core.js',2],
-  ['js/sound-data.js',883],
+  ['js/sound-data.js',953],
   ['js/sound.js',9],
   ['js/render.js',10],
   ['js/characters.js',27],
@@ -20,6 +20,7 @@ const FILES=[
   ['js/tutorial.js',3],
   ['js/shots.js',6],
   ['js/loop.js',12],
+  ['js/intro.js',6],
   ['js/ui.js',8]
 ];
 const box=document.getElementById('load'),num=box.querySelector('b'),bar=box.querySelector('i'),msg=box.querySelector('p'),menu=document.getElementById('menu');
@@ -41,6 +42,11 @@ function run(i,text){return new Promise((ok,no)=>{const s=document.createElement
   if(text===undefined){s.src=FILES[i][0];s.onload=ok;s.onerror=no;document.head.append(s)}
   else{s.textContent=text+'\n//# sourceURL='+new URL(FILES[i][0],location.href);document.head.append(s);ok()}})}
 
+// 浏览器要等人点一下或按个键才允许出声，所以用“点击进入”这一下启动声音，首页一出现就能听到打球声
+function enterTap(){return new Promise(ok=>{msg.textContent='';const b=document.createElement('button');b.textContent='点击进入';msg.replaceWith(b);box.classList.add('ready');box.removeAttribute('role');
+  const go=e=>{if(e.type==='keydown'){if(e.repeat||/^(Tab|Escape|Shift|Control|Alt|Meta|CapsLock|F\d+)$/.test(e.key))return;e.preventDefault()}box.removeEventListener('click',go);removeEventListener('keydown',go,true);sound();ok()};
+  box.addEventListener('click',go);addEventListener('keydown',go,true)})}
+
 (async()=>{menu.inert=true;show();let broke=false;const oops=()=>broke=true;addEventListener('error',oops);
   // 双击本地文件打开时，浏览器不允许用 fetch 读文件，直接按顺序加载
   const texts=local?[]:FILES.map((_,i)=>download(i));texts.forEach(t=>t.catch(()=>{}));
@@ -49,6 +55,6 @@ function run(i,text){return new Promise((ok,no)=>{const s=document.createElement
   for(let i=0;i<FILES.length;i++){await run(i,local?undefined:await texts[i]);if(broke)throw Error(FILES[i][0]);ran++;show();if(FILES[i][1]>20||i>FILES.length-3)await rest(16)}
   removeEventListener('error',oops);
   await Promise.race([rest(1500),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))]); // 第一帧画好了再揭开
-  num.textContent='100%';bar.style.transform='none';menu.inert=false;box.classList.add('done');await rest(350);box.remove()
+  num.textContent='100%';bar.style.transform='none';await enterTap();menu.inert=false;box.classList.add('done');await rest(350);box.remove()
 })().catch(e=>{console.error(e);fail()});
 }

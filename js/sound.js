@@ -10,9 +10,11 @@ const HIT_CLIP=true,HITS={
   drop:{vol:0.32,from:0,b64:SOUND_DATA.drop}
 };let hitting=null; // 高远球 clear、挑球 raise、平抽 drive；HIT_CLIP 改成 false 就用回原来合成的声音
 const LAND_VOL=.8;let landB=null; // 球落地的声音
+const OPEN_VOL=.75;let openB=null,openAt=0; // 开场：观众低声交谈，接着掌声和欢呼
 const CHEER_VOL=1.2,CHEER=SOUND_DATA.cheer;
 const AMBIENT_ON=false,AMBIENT=AMBIENT_ON?.013:0; // 球馆背景的沙沙声：先关着，改成 true 就会响；.013 是音量
-let ac,out,verb,crowd,muted=false;
+const HOME_VOL=.25; // 首页自动对打时的音量，改成 0 就不出声
+let ac,out,master,verb,crowd,muted=false;
 /* iPhone 静音时也出声：告诉系统这是在播放媒体（iOS 17 起），这样会暂停别的 App 正在放的音乐；
    关掉游戏声音时改回 ambient，不打扰别的 App。更旧的系统没有这个接口，改为循环播放一段无声的音频。 */
 let hush0=null;
@@ -28,13 +30,16 @@ function wake(){if(!ac||document.hidden)return;playback();if(ac.state!=='running
 document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden){playback();ac.suspend().catch(()=>{})}else wake()});
 addEventListener('pointerup',()=>{if(ac&&ac.state!=='running')wake()});
 function sound(){playback();if(ac){ac.resume();return}
-  try{ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=muted?0:.8;out.connect(ac.destination);
+  try{ac=new(window.AudioContext||webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.8;master.connect(ac.destination);out=ac.createGain();out.gain.value=auto?HOME_VOL:1;out.connect(master);
     verb=ac.createConvolver();const n=ac.sampleRate*1.3,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3.5}verb.buffer=b;const w=ac.createGain();w.gain.value=.35;verb.connect(w);w.connect(out);
     const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=AMBIENT;s.connect(f);f.connect(crowd);crowd.connect(out);s.start();
     ac.decodeAudioData(Uint8Array.from(atob(SMASH),c=>c.charCodeAt(0)).buffer,b=>smashB=b,()=>{});
     for(const h of Object.values(HITS))ac.decodeAudioData(Uint8Array.from(atob(h.b64),c=>c.charCodeAt(0)).buffer,b=>h.buf=b,()=>{});
     ac.decodeAudioData(Uint8Array.from(atob(CHEER),c=>c.charCodeAt(0)).buffer,b=>cheerB=b,()=>{});
-    ac.decodeAudioData(Uint8Array.from(atob(SOUND_DATA.land),c=>c.charCodeAt(0)).buffer,b=>landB=b,()=>{})}catch(e){ac=null}}
+    ac.decodeAudioData(Uint8Array.from(atob(SOUND_DATA.land),c=>c.charCodeAt(0)).buffer,b=>landB=b,()=>{});
+    ac.decodeAudioData(Uint8Array.from(atob(SOUND_DATA.open),c=>c.charCodeAt(0)).buffer,b=>{openB=b;if(openAt)introSound()},()=>{})}catch(e){ac=null}}
+// 首页轻、比赛里正常；after 秒后再变，让赢球的欢呼响完
+function level(v,after=0){if(!ac)return;const g=out.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(v,t+after,.06)}
 function noise(sec,loop){const s=ac.createBufferSource(),n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=!!loop;return s}
 function burst(freq,len,vol,type='bandpass',q=.8){if(!ac)return;const s=noise(len),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f);f.connect(g);g.connect(out);g.connect(verb);s.start()}
 // 球落地：软木球头碰地，再轻弹两下；落在对面时轻一点
@@ -71,5 +76,7 @@ function hitSound(kind,p,far,sp){if(!ac)return;if(earlyS&&!far){earlyS=null;if(k
 // 欢呼是一段录好的音频：得分或丢分时响，下一次击球就停；背景沙沙声不变
 let cheerB=null,cheering=null;
 function calmDown(sec){if(!cheering)return;const{src,g}=cheering,t=ac.currentTime;g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+sec);src.stop(t+sec);cheering=null}
-function cheer(v){crowdU.c.value=Math.min(1,v*1.7);if(!ac||!cheerB)return;calmDown(.035);const src=ac.createBufferSource(),g=ac.createGain();src.buffer=cheerB;src.playbackRate.value=1.05-v*.13;g.gain.value=CHEER_VOL*(.065+.47*v);src.connect(g);g.connect(out);src.start();cheering={src,g}}
+function cheer(v){crowdU.c.value=Math.min(1,v*1.7);if(!ac||!cheerB||auto)return;calmDown(.035);const src=ac.createBufferSource(),g=ac.createGain();src.buffer=cheerB;src.playbackRate.value=1.05-v*.13;g.gain.value=CHEER_VOL*(.065+.47*v);src.connect(g);g.connect(out);src.start();cheering={src,g};src.onended=()=>{if(cheering&&cheering.src===src)cheering=null}}
+// 第一次开始比赛时录音可能还没解码好，解码完再接着放
+function introSound(){if(!ac)return;if(!openB){openAt=openAt||ac.currentTime+1e-6;return}const late=openAt?ac.currentTime-openAt:0;openAt=0;if(late&&!intro)return;calmDown(.1);const src=ac.createBufferSource(),g=ac.createGain();src.buffer=openB;g.gain.value=OPEN_VOL;src.connect(g);g.connect(out);src.start(0,late);cheering={src,g};if(intro&&!paused)intro.s=ac.currentTime-late;src.onended=()=>{if(cheering&&cheering.src===src)cheering=null}}
 function hush(){if(!ac)return;calmDown(.04);const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(AMBIENT*.27,t,.05);g.setTargetAtTime(AMBIENT,t+.8,.3)}

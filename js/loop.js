@@ -47,7 +47,8 @@ function view(dt){ // 镜头：来球抬头追，出手后甩回对手
   else if(phase==='rally'){t.y=Math.min(t.y,5);t.lerp(o,ball.kind==='smash'?.85:.55)}else t.copy(o);
   t.sub(cam.position);const h=Math.hypot(t.x,t.z),ty0=clamp(Math.atan2(-t.x,-t.z),-1,1);
   let ty=ty0,tp=clamp(Math.atan2(t.y,Math.max(.25,h))-drop,-.62,.8);
-  const back=!calm&&me.side<0&&phase==='rally'&&(inc?clamp((.85*(me.high?1:.6)-l)/.62,0,1):me.sw<.1?1:0);
+  if(auto)tp=Math.min(tp,.16); // 首页少抬头，球场和对手一直看得到
+  const back=!auto&&!calm&&me.side<0&&phase==='rally'&&(inc?clamp((.85*(me.high?1:.6)-l)/.62,0,1):me.sw<.1?1:0);
   turnK=mix(turnK,back?back*back*(3-2*back):0,1-Math.exp(-dt*(inc?9:5)));
   if(turnK>.004){const amt=(me.high?.6:.13)*turnK;if(me.high)tp+=.1*turnK;
     // 球和光圈要留在画面里：转到球快出框就不再转
@@ -65,13 +66,16 @@ const touch=matchMedia('(pointer:coarse)').matches,arrow=$('arrow'),jcue=$('jcue
 let lastT=performance.now();
 function frame(now){requestAnimationFrame(frame);let real=Math.min(.05,(now-lastT)/1000);watch(now);lastT=now;if(paused)real=0;tick(real);draw()}
 let slowN=0,fastN=0;function watch(now){const d=now-lastT;if(d>400||document.hidden)return;d>27?slowN++:fastN++;if(slowN+fastN<150)return;if(slowN>90&&qual>0){setQual(qual-1);if(!qual)showQ()}slowN=fastN=0} // 太卡就自动降一档
-function portrait(dt){ // 开始界面：镜头对着下一位对手
+const showing=()=>auto&&calm; // 开始界面平时在后台自动对打；系统开了“减少动态效果”时只展示对手
+function portrait(dt){ // 镜头对着下一位对手
   op.x=mix(op.x,0,.2);op.z=mix(op.z,-3.4,.2);op.vx=op.vz=0;poseOp(dt);showT+=dt;const tall=innerWidth<innerHeight,D=tall?3.5:2.75,a=.3+(calm?0:Math.sin(showT*.25)*.16);cam.fov=tall?48:40;cam.updateProjectionMatrix();
   const h=Math.tan(cam.fov*Math.PI/360),off=tall?0:Math.atan(.38*h*cam.aspect);cam.position.set(Math.sin(a)*D,1.42,op.z+Math.cos(a)*D);cam.rotation.set(tall?-.2:-.09,a+off,0)}
 let showT=0;
 function tick(real){
   for(const[v,f]of anim)if(v===venue)f(real);crowdU.t.value+=real;crowdU.c.value*=Math.exp(-real*.9);confetti(real);
-  vm.visible=bird.visible=birdS.visible=halo.visible=tm.visible=meS.visible=!auto;if(auto){mark.visible=goal.visible=false;flash.material.opacity=0;for(const b of bits)b.visible=false;portrait(real);return}
+  const still0=showing();homeView(auto&&!still0);vm.visible=bird.visible=birdS.visible=halo.visible=tm.visible=meS.visible=!still0;if(still0){mark.visible=goal.visible=false;flash.material.opacity=0;for(const b of bits)b.visible=false;portrait(real);return}
+  if(auto){shake=punch=0}
+  if(intro){if(real>0)introTick(real);return}
   if(freeze>0){freeze-=real;view(0);arms(real,false,9);fx(real);place();return}
   slow=Math.max(0,slow-real);let dt=real*LV[lv].ts*(slow>0?slowK:1);
   if(src==='touch'){if(hold){if(phase==='rally'&&ball.by==='op'&&me.plan&&(ball.t-me.plan.t)/tw()>.09)fire()}else if(!me.pend)aim*=Math.exp(-real*6)}else if(src!=='mouse')aim=mix(aim,Math.abs(dir.x)>.3?dir.x:0,1-Math.exp(-real*18));else if((still+=real)>.18)aim*=Math.exp(-real*3.5); // 鼠标停下后，瞄准慢慢回到中间

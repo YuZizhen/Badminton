@@ -49,6 +49,8 @@
 
 杀球、高远球、挑球、平抽、劈吊、吊球和放网各有不同的击球声，杀球声还会跟着球速变：球越快越清脆、越响。
 
+比赛开始时有几秒进场动画，点一下或按任意键可以跳过。首页后台会自动对打，击球声很轻。浏览器要等人点一下才允许出声，所以加载完会先显示“点击进入”。
+
 最快杀球和最长回合的纪录，以及是否看过教学，只存在自己的浏览器里。
 
 ## 放到网上
@@ -74,6 +76,7 @@
 | `js/tutorial.js` | 新手教学 |
 | `js/shots.js` | 击球时机和各种球路，包括劈吊和假放真推 |
 | `js/loop.js` | 每一帧的移动、镜头和画面更新 |
+| `js/intro.js` | 比赛开始的进场动画，首页自动对打的画面位置 |
 | `js/ui.js` | 菜单、设置、暂停和键盘、鼠标、触屏操作 |
 | `three.min.js` | 3D 图形库 [Three.js](https://threejs.org/) r128，MIT 许可 |
 | `models/people.js` | 三位对手的人物模型 |
@@ -81,7 +84,7 @@
 | `models/player.js` | 球拍和其他模型 |
 | `audio/杀球.wav`、`高远球.wav`、`挑球.wav`、`平抽.wav`、`劈吊.wav`、`吊球.wav`、`放网.wav` | 七种击球声的原始文件。游戏用的是 `js/sound-data.js` 里内置的声音，不读取这些文件，没有它们也能正常玩 |
 | `audio/杀球-慢.wav`、`杀球-中.wav`、`杀球-快.wav` | 慢、中、快三种球速下的杀球声，方便试听 |
-| `audio/落地.wav`、`挥空.wav` | 球落地和挥空的声音，方便试听。挥空在游戏里由程序实时生成，很轻，这个文件调响了 |
+| `audio/落地.wav`、`挥空.wav`、`开场.wav` | 球落地、挥空和开场的观众声，方便试听。挥空在游戏里由程序实时生成，很轻，这个文件调响了 |
 | `audio/` 里英文名的文件 | `cheer` 是欢呼声，其余是早期试做的音效，游戏运行时都不读取 |
 | `models/*.blend`、`models/*.py` | Blender 源文件和生成脚本，游戏运行时用不到 |
 
@@ -91,5 +94,6 @@
 
 - **三位对手**：由 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 的人物修改而来，换上了自己设计的球衣，MIT 许可，声明在 `models/LICENSE-ROCKETBOX.md`，不要删除。
 - **落地声**：由 BigSoundBank 的[网球弹地录音](https://bigsoundbank.com/tennis-ball-bounce-s0584.html)调整而来，作者 Joseph Sardin，CC0。挥空声由程序生成。
+- **开场声**：由 BigSoundBank 的真实录音剪辑叠加而成，作者 Joseph Sardin，CC0：[人群交谈](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html)、[600 人鼓掌](https://bigsoundbank.com/applause-600-people-s0021.html)、欢呼[一](https://bigsoundbank.com/shouts-and-applauses-of-teens-1-s0236.html)、[二](https://bigsoundbank.com/shouts-and-applauses-of-teens-2-s0237.html)、[三](https://bigsoundbank.com/applause-concert-bar-1-s2479.html)。
 - **击球声**（`audio/` 里用中文命名的击球声文件）：杀球、挑球、平抽、放网截自作者提供的录屏，经过剪辑并加了余响；高远球和劈吊由杀球声改成，吊球由劈吊声和放网声融合而成。作者确认可以使用，但它们不是 CC0 素材，也不包含在上面的 MIT 许可里。
 - **双手**：用 Blender 制作。

@@ -11,7 +11,7 @@ function planMe(){const tr=ball.tr,n=tr.pts.length;let pick=null,i;me.pend=null;
   if(!pick){me.plan=null;return}
   const c=V(...tr.pts[pick]);me.high=c.y>1.9;me.side=!(tut&&me.high)&&c.x<me.x-(me.high&&(auto||!manual)?.9:.25)?-1:1;
   me.plan={t:pick*DT,c,jh:0,jt:99};if(me.high)for(i=1;i<pick;i++){const a=tr.pts[i];if(a[1]<SY+.46&&a[1]<tr.pts[i-1][1]&&a[2]>0){me.plan.jt=i*DT-.316*(falls()?DROP:1);break}}spot()}
-function shot(kind,p,q,jh=0){const j=1-q,tx=clamp(aim,-1,1)*2.42+rnd(-.55,.55)*j;let v,name=kind;
+function shot(kind,p,q,jh=0){const j=1-q,tx=(auto?rnd(-.9,.9):clamp(aim,-1,1))*2.42+rnd(-.55,.55)*j;let v,name=kind;
   const bad=q<.5&&Math.random()<.22;
   if(kind==='slice'){v=sliceShot(p,tx,q)}
   else if(kind==='push'){v=pushShot(p,tx,q)}
