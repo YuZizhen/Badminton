@@ -63,7 +63,7 @@
 |---|---|
 | `index.html` | 网页本身：按钮和文字 |
 | `css/style.css` | 界面样式 |
-| `js/loader.js` | 加载界面，以及各个文件的加载顺序 |
+| `js/loader.js` | 加载界面、各个文件的加载顺序，网站更新后自动换成新文件 |
 | `js/core.js` | 小工具、球场尺寸、球的飞行计算 |
 | `js/sound.js`、`js/sound-data.js` | 声音的播放和音量；录音数据 |
 | `js/render.js` | 渲染器、画质和建模工具 |

@@ -31,8 +31,13 @@ const show=()=>{const d=got.reduce((s,g,i)=>s+g*FILES[i][1],0)/total,p=local?ran
 const rest=ms=>new Promise(r=>setTimeout(r,ms));
 function fail(){if(failed)return;failed=true;box.classList.add('bad');msg.textContent='加载没有成功，请检查网络后重试';const b=document.createElement('button');b.textContent='重试';b.onclick=()=>location.reload();msg.after(b);b.focus()}
 
+// 网站会让浏览器把文件存 10 分钟。no-cache 是先问一声有没有更新：没变就用存好的，变了才重新下载，更新后不会新旧混用
+// 网页本身、样式和这个文件在运行前就已经打开了，所以另外比对网站的更新时间，旧了就换成新的并重新打开一次
+async function fresh(){const ask=u=>fetch(u,{cache:'no-cache'}),r=await ask(location.href.split('#')[0]),m=r.ok&&Date.parse(r.headers.get('last-modified'));
+  if(!m||Math.abs(m-Date.parse(document.lastModified))<2000||sessionStorage.getItem('luoyu-new')===String(m))return;
+  await Promise.all([r.text(),...['css/style.css','js/loader.js'].map(u=>ask(u).then(x=>x.text()))]);sessionStorage.setItem('luoyu-new',m);location.reload();return new Promise(()=>{})}
 async function download(i,tries=3){const[name,kb]=FILES[i];
-  for(;;)try{const r=await fetch(name);if(!r.ok)throw Error(r.status);
+  for(;;)try{const r=await fetch(name,{cache:'no-cache'});if(!r.ok)throw Error(r.status);
       if(!r.body){const t=await r.text();got[i]=1;show();return t}
       const rd=r.body.getReader(),dec=new TextDecoder();let n=0,t='';
       for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;t+=dec.decode(value,{stream:true});got[i]=Math.min(.99,n/1000/kb);show()}
@@ -50,7 +55,7 @@ function enterTap(){return new Promise(ok=>{msg.textContent='';const b=document.
 (async()=>{menu.inert=true;show();let broke=false;const oops=()=>broke=true;addEventListener('error',oops);
   // 双击本地文件打开时，浏览器不允许用 fetch 读文件，直接按顺序加载
   const texts=local?[]:FILES.map((_,i)=>download(i));texts.forEach(t=>t.catch(()=>{}));
-  if(!local)await Promise.all(texts);
+  if(!local)await Promise.all([Promise.race([fresh().catch(()=>{}),rest(5000)]),...texts]);
   msg.textContent='正在布置球馆';await rest(30);
   for(let i=0;i<FILES.length;i++){await run(i,local?undefined:await texts[i]);if(broke)throw Error(FILES[i][0]);ran++;show();if(FILES[i][1]>20||i>FILES.length-3)await rest(16)}
   removeEventListener('error',oops);
