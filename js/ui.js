@@ -15,7 +15,7 @@ function pause(v){if(auto)return;if(v)$('quit').before($('opts'));drop();paused=
 $('play').onclick=()=>seen?start(false):learn();$('learn').onclick=learn;$('skip').onclick=()=>{if(tut)start(false)};$('drill').onclick=()=>start(true);
 $('pause').onclick=()=>pause(!paused);$('go').onclick=()=>pause(false);
 const quit=$('quit');quit.onclick=()=>{paused=false;$('pz').hidden=true;menu('落羽','第一视角羽毛球。自己跑位、起跳，等光圈收紧变红的那一刻出手。');score=[0,0];next()};
-function mute(v){muted=v;if(ac)out.gain.value=v?0:.8;for(const x of $('snd').children)x.setAttribute('aria-pressed',(x.dataset.m==='1')===v)}
+function mute(v){muted=v;if(ac){out.gain.value=v?0:.8;playback()}for(const x of $('snd').children)x.setAttribute('aria-pressed',(x.dataset.m==='1')===v)}
 for(const b of $('snd').children)b.onclick=()=>mute(b.dataset.m==='1');
 function settings(v){if(v)$('ok').before($('opts'));$('set').hidden=!v;$('menu').inert=v;$(v?'ok':'gear').focus()} // 首页和暂停界面共用同一组选项（opts），打开哪边就放到哪边
 $('gear').onclick=()=>settings(true);$('ok').onclick=()=>settings(false);$('set').onclick=e=>{if(e.target===$('set'))settings(false)};

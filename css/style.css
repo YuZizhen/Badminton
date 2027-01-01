@@ -78,3 +78,9 @@ h1{font-size:clamp(64px,13vw,112px);line-height:1;margin:0 0 10px;font-weight:90
 @media(orientation:portrait) and (max-width:600px){#menu{padding:20px 20px calc(20px + var(--sb));background:linear-gradient(0deg,#070a12f2,#070a12d9 50%,#070a1200 78%)}}
 /* 手机横屏：左边标题和说明，右边按钮，一屏放完 */
 @media(orientation:landscape) and (max-height:520px){#menu{padding:14px calc(24px + var(--sr)) calc(14px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(90deg,#070a12e6,#070a12b3)}#menu>div{width:100%;max-width:860px;margin:auto;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto auto 1fr;column-gap:32px}#menu h1{grid-area:1/1;font-size:clamp(44px,17vh,68px);margin:0 0 6px}#menu #mp{grid-area:2/1/4/2;margin:0 0 10px;font-size:15px}#menu ul{grid-area:4/1;font-size:14px}#vs{grid-area:4/1;align-self:start}#menu ul{grid-area:5/1}#lv{grid-area:1/2;align-self:end}#rn{grid-area:2/2}.acts{grid-area:3/2/6/3;margin:0;align-items:start}}
+/* 手机竖屏时，首页左上角建议横过来玩；竖屏照样能玩 */
+#menu #turn{display:none}
+@media(pointer:coarse) and (orientation:portrait) and (max-width:600px){#menu #turn{position:fixed;top:calc(16px + var(--st));left:calc(16px + var(--sl));display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 14px 0 12px;border-radius:8px;background:#070a12b3;color:#ffd166;font-size:15px;font-weight:700}}
+#turn i{width:13px;height:22px;border:2px solid;border-radius:4px;animation:turn 2.4s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:none}50%,85%{transform:rotate(90deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#turn i{animation:none;transform:rotate(90deg)}}

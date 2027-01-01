@@ -10,11 +10,26 @@ const HIT_CLIP=true,HITS={
   drop:{vol:0.32,from:0,b64:SOUND_DATA.drop}
 };let hitting=null; // 高远球 clear、挑球 raise、平抽 drive；HIT_CLIP 改成 false 就用回原来合成的声音
 const CHEER_VOL=1.2,CHEER=SOUND_DATA.cheer;
+const AMBIENT=.013; // 球馆背景沙沙声的音量
 let ac,out,verb,crowd,muted=false;
-function sound(){ if(ac){ac.resume();return}
+/* iPhone 静音时也出声：告诉系统这是在播放媒体（iOS 17 起），这样会暂停别的 App 正在放的音乐；
+   关掉游戏声音时改回 ambient，不打扰别的 App。更旧的系统没有这个接口，改为循环播放一段无声的音频。 */
+let hush0=null;
+function playback(){const on=!muted&&!document.hidden,s=navigator.audioSession;
+  if(s){try{s.type=on?'playback':'ambient'}catch(e){}return}
+  if(!/iPhone|iPad|iPod/.test(navigator.userAgent))return;
+  if(!hush0){if(!on)return;const n=4000,d=new DataView(new ArrayBuffer(44+n)),w=(i,t)=>[...t].forEach((c,j)=>d.setUint8(i+j,c.charCodeAt(0)));
+    w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);for(let i=0;i<n;i++)d.setUint8(44+i,128);
+    hush0=new Audio(URL.createObjectURL(new Blob([d],{type:'audio/wav'})));hush0.loop=true}
+  if(on){const p=hush0.play();p&&p.catch(()=>{})}else hush0.pause()}
+// 切到后台就停，回来再接着响；来电等打断之后，碰一下屏幕就恢复
+function wake(){if(!ac||document.hidden)return;playback();if(ac.state!=='running')ac.resume().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden){playback();ac.suspend().catch(()=>{})}else wake()});
+addEventListener('pointerup',()=>{if(ac&&ac.state!=='running')wake()});
+function sound(){playback();if(ac){ac.resume();return}
   try{ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=muted?0:.8;out.connect(ac.destination);
     verb=ac.createConvolver();const n=ac.sampleRate*1.3,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3.5}verb.buffer=b;const w=ac.createGain();w.gain.value=.35;verb.connect(w);w.connect(out);
-    const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=.03;s.connect(f);f.connect(crowd);crowd.connect(out);s.start();
+    const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=AMBIENT;s.connect(f);f.connect(crowd);crowd.connect(out);s.start();
     ac.decodeAudioData(Uint8Array.from(atob(SMASH),c=>c.charCodeAt(0)).buffer,b=>smashB=b,()=>{});
     for(const h of Object.values(HITS))ac.decodeAudioData(Uint8Array.from(atob(h.b64),c=>c.charCodeAt(0)).buffer,b=>h.buf=b,()=>{});
     ac.decodeAudioData(Uint8Array.from(atob(CHEER),c=>c.charCodeAt(0)).buffer,b=>cheerB=b,()=>{})}catch(e){ac=null}}
@@ -51,4 +66,4 @@ function hitSound(kind,p,far,sp){if(!ac)return;if(earlyS&&!far){earlyS=null;if(k
 let cheerB=null,cheering=null;
 function calmDown(sec){if(!cheering)return;const{src,g}=cheering,t=ac.currentTime;g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+sec);src.stop(t+sec);cheering=null}
 function cheer(v){crowdU.c.value=Math.min(1,v*1.7);if(!ac||!cheerB)return;calmDown(.035);const src=ac.createBufferSource(),g=ac.createGain();src.buffer=cheerB;src.playbackRate.value=1.05-v*.13;g.gain.value=CHEER_VOL*(.065+.47*v);src.connect(g);g.connect(out);src.start();cheering={src,g}}
-function hush(){if(!ac)return;calmDown(.04);const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(.008,t,.05);g.setTargetAtTime(.03,t+.8,.3)}
+function hush(){if(!ac)return;calmDown(.04);const t=ac.currentTime,g=crowd.gain;g.cancelScheduledValues(t);g.setTargetAtTime(AMBIENT*.27,t,.05);g.setTargetAtTime(AMBIENT,t+.8,.3)}
