@@ -163,7 +163,9 @@ const VENUE=[
    // 奖杯
    const q=new THREE.Group(),go=gloss(0xe8b84a,{metalness:1,roughness:.2}),ped=gloss(0x17131a);q.position.set(4.9,0,-8.9);add(cyl(.36,.4,.8,8),ped,0,.4,0,q);add(cyl(.38,.38,.03,8),go,0,.81,0,q);add(lathe(smooth([[0,.14],[.04,.14],[.07,.05],[.2,.03],[.26,.06],[.34,.14],[.5,.19],[.62,.21]]),24),gloss(0xe8b84a,{metalness:1,roughness:.2,side:2}),0,.83,0,q);for(const k of[-1,1]){const h=add(new THREE.TorusGeometry(.11,.014,8,20,Math.PI*1.1),go,k*.19,1.27,0,q);h.rotation.z=k>0?-Math.PI*.55:Math.PI*.45}add(cyl(.004,.05,.17,8),go,0,1.5,0,q);bake(q,p);const tg=glow(1.1,.16,C(0xffd070));tg.position.set(4.9,1.3,-8.8);p.add(tg);
    umpire(p,-4.4,0xe2b654)}}];
-let venue=0;const built=[],pm=new THREE.PMREMGenerator(ren);
+let venue=0;const built=[];let pm=new THREE.PMREMGenerator(ren);
+// 手机切到别的 App 太久，系统可能收回显存；回来时把环境光重新算一遍，不然会偏暗
+$('gl').addEventListener('webglcontextrestored',()=>{pm=new THREE.PMREMGenerator(ren);VENUE.forEach((c,i)=>{if(built[i])c.tex=envOf(c.env)});sc.environment=VENUE[venue].tex;if(bigC)bigC.needsUpdate=true;resize()});
 function envOf([amb,[lc,lk],wall]){const s=new THREE.Scene(),r=new THREE.Mesh(box(24,12,30),new THREE.MeshBasicMaterial({color:C(wall).multiplyScalar(.5+amb),side:1}));r.position.y=5;s.add(r);const f=new THREE.Mesh(box(24,.1,30),lit(0x1f7a5c,.35));f.position.y=-.9;s.add(f);const l=lit(lc,lk);for(const x of[-6,6])for(let z=-12;z<13;z+=2.5){const o=new THREE.Mesh(box(.9,.1,1.3),l);o.position.set(x,9,z);s.add(o)}for(let x=-4;x<5;x+=2){const o=new THREE.Mesh(box(1.2,.1,.6),l);o.position.set(x,9,-11);s.add(o)}
   const a=new THREE.Mesh(box(24,2,.1),lit(0xffffff,.8+amb*2));a.position.set(0,.6,-14);s.add(a);return pm.fromScene(s,.03).texture}
 function setVenue(v){venue=v;const c=VENUE[v];built.forEach((g,i)=>{if(g)g.visible=i===v});if(!built[v]){const g=built[v]=new THREE.Group();sc.add(g);c.build(g);architecture(g,v);c.tex=envOf(c.env);g.traverse(o=>{o.matrixAutoUpdate=false;o.updateMatrix()});for(const o of g.children)if(o.isSprite||o.material&&o.material.blending===THREE.AdditiveBlending)o.matrixAutoUpdate=true}

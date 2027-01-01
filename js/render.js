@@ -10,7 +10,14 @@ const opt=o=>{o={...o};if(o.emissive!==undefined)o.emissive=C(o.emissive);return
 const M=(c,o)=>new THREE.MeshStandardMaterial({color:C(c),roughness:.72,...opt(o)}),B=(c,o)=>new THREE.MeshBasicMaterial({color:C(c),...o});
 const gloss=(c,o)=>new THREE.MeshPhysicalMaterial({color:C(c),roughness:.32,metalness:.25,clearcoat:1,clearcoatRoughness:.12,...opt(o)});
 const lit=(c,k,o)=>{const m=B(c,o);m.color.multiplyScalar(k);return m}; // 自发光，k>1 会泛光
-function tex(w,h,f,data){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;if(!data)t.encoding=THREE.sRGBEncoding;return t}
+/* 画贴图。画完立刻把像素取出来自己保管：手机内存紧张时，浏览器可能清空画布，球场、广告牌就会变黑。
+   万一画出来是空的就重画。f 不画东西的（大屏幕）留着画布，以后反复重画。 */
+function tex(w,h,f,data){let c,t;const live=f.length===0;
+  for(let n=0;n<3;n++){c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});f(g,w,h);if(live)break;
+    const d=g.getImageData(0,0,w,h).data,q=Math.max(1,(w*h/9973|0))*4;let some=false;for(let i=3;i<d.length&&!some;i+=q)some=d[i]>0;
+    if(some){t=new THREE.DataTexture(d,w,h,THREE.RGBAFormat);t.flipY=true;t.generateMipmaps=true;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.unpackAlignment=4;t.needsUpdate=true;break}
+    c.width=c.height=0}
+  if(t)c.width=c.height=0;else t=new THREE.CanvasTexture(c);t.anisotropy=8;if(!data)t.encoding=THREE.sRGBEncoding;return t}
 function add(g,m,x=0,y=0,z=0,p=sc){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl=(a,b,h,n=12)=>new THREE.CylinderGeometry(a,b,h,n),ball3=(r,n=16)=>new THREE.SphereGeometry(r,n,Math.ceil(n*.75));
 const FONT='"PingFang SC","Microsoft YaHei",sans-serif';

@@ -21,7 +21,7 @@ function shot(kind,p,q,jh=0){const j=1-q,tx=clamp(aim,-1,1)*2.42+rnd(-.55,.55)*j
   else v=arc(p,tx,-6.15+j*1.3,p.y>2?.62:.95,.6);
   return{v,name}}
 function strike(kind,q){const pl=me.plan,D=pl.d,te=me.pend.e;if(sliceable(kind)&&ball.p.y>1.75&&me.pend.sl){kind='slice';slice.used=true;const a=Math.abs(te);q=a<.05?1:a<.1?.7:.3}else if(pushable(kind)&&me.pend.sl){kind='push';feint.used=true;const a=Math.abs(te);q=a<.05?1:a<.1?.7:.3}me.pend=null;
-  if(D>1.35){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(pl.c);burst(900,.12,.25);say('没够到');rescue();return}
+  if(D>1.35){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(pl.c);whoosh();say('没够到');rescue();return}
   q=Math.min(q,D<.5?1:D<.9?.7:.4,pl.late?.7:1);me.x=mix(me.x,pl.x,.75);me.z=mix(me.z,pl.z,.75);
   const jh=me.jy>.05?pl.jh||0:0,p=ball.p.clone();const s=shot(kind,p,q,jh);ball.jh=jh;ball.kind=s.name;ball.q=q;launch(p,s.v,'me');
   const kmh=Math.round(s.v.length()*3.6);me.sw=0;me.kind=s.name;me.c.copy(p);me.pend=null;
@@ -38,7 +38,7 @@ function tap(kind,at,sl){if(paused)return; // at：按下那一刻的球时间�
   if(phase==='serveMe'){if(wait>0||me.x*court<.15)return;phase='rally';rally=0;ball.kind='lift';ball.q=.6;ball.jh=0;const p=ball.p.clone();me.side=1;me.high=false;const x=serveX()+rnd(-.2,.2);launch(p,kind==='net'?arc(p,x,-2.3,.3,.12):arc(p,x,-6.1,1.0,.6),'me');me.sw=0;me.kind='lift';me.c.copy(p);trailPow=.3;serveSound();return}
   if(phase!=='rally'||ball.by!=='op'||!me.plan||me.pend||me.cool>0)return;
   const e=((at??ball.t)-me.plan.t)/tw()+.04;
-  if(e<-.36){if(me.plan.t-ball.t<1.2){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(me.plan.c);burst(900,.12,.2);say('早了')}return}
+  if(e<-.36){if(me.plan.t-ball.t<1.2){me.cool=.3;me.sw=0;me.kind='whiff';me.c.copy(me.plan.c);whoosh();say('早了')}return}
   if(e>.17)return;const a=Math.abs(e);me.pend={kind,sl:!!sl,e,q:a<.065?1:a<.125?.7:.3,t:kind==='smash'&&me.high&&me.side<0?Math.max(ball.t+.06,me.plan.t-.06):Math.max(ball.t+.035,me.plan.t-.09)}}
 /* ---------- 劈吊（SLICE 改成 false 就关掉） ----------
    头顶球按住 Shift 再杀球（鼠标左键或 J），手机按住“杀球”往下滑：引拍和杀球一样，击球时拍面侧切，球快但落在网前。 */

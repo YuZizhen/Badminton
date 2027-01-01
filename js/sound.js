@@ -9,8 +9,9 @@ const HIT_CLIP=true,HITS={
   net:{vol:0.36,from:0,b64:SOUND_DATA.net},
   drop:{vol:0.32,from:0,b64:SOUND_DATA.drop}
 };let hitting=null; // 高远球 clear、挑球 raise、平抽 drive；HIT_CLIP 改成 false 就用回原来合成的声音
+const LAND_VOL=.8;let landB=null; // 球落地的声音
 const CHEER_VOL=1.2,CHEER=SOUND_DATA.cheer;
-const AMBIENT=.013; // 球馆背景沙沙声的音量
+const AMBIENT_ON=false,AMBIENT=AMBIENT_ON?.013:0; // 球馆背景的沙沙声：先关着，改成 true 就会响；.013 是音量
 let ac,out,verb,crowd,muted=false;
 /* iPhone 静音时也出声：告诉系统这是在播放媒体（iOS 17 起），这样会暂停别的 App 正在放的音乐；
    关掉游戏声音时改回 ambient，不打扰别的 App。更旧的系统没有这个接口，改为循环播放一段无声的音频。 */
@@ -32,9 +33,14 @@ function sound(){playback();if(ac){ac.resume();return}
     const s=noise(4,true),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=520;f.Q.value=.5;crowd=ac.createGain();crowd.gain.value=AMBIENT;s.connect(f);f.connect(crowd);crowd.connect(out);s.start();
     ac.decodeAudioData(Uint8Array.from(atob(SMASH),c=>c.charCodeAt(0)).buffer,b=>smashB=b,()=>{});
     for(const h of Object.values(HITS))ac.decodeAudioData(Uint8Array.from(atob(h.b64),c=>c.charCodeAt(0)).buffer,b=>h.buf=b,()=>{});
-    ac.decodeAudioData(Uint8Array.from(atob(CHEER),c=>c.charCodeAt(0)).buffer,b=>cheerB=b,()=>{})}catch(e){ac=null}}
+    ac.decodeAudioData(Uint8Array.from(atob(CHEER),c=>c.charCodeAt(0)).buffer,b=>cheerB=b,()=>{});
+    ac.decodeAudioData(Uint8Array.from(atob(SOUND_DATA.land),c=>c.charCodeAt(0)).buffer,b=>landB=b,()=>{})}catch(e){ac=null}}
 function noise(sec,loop){const s=ac.createBufferSource(),n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=!!loop;return s}
 function burst(freq,len,vol,type='bandpass',q=.8){if(!ac)return;const s=noise(len),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f);f.connect(g);g.connect(out);g.connect(verb);s.start()}
+// 球落地：软木球头碰地，再轻弹两下；落在对面时轻一点
+function landSound(){if(!ac)return;if(!landB){burst(300,.06,.35);return}const s=ac.createBufferSource(),g=ac.createGain();s.buffer=landB;g.gain.value=LAND_VOL*(ball.p.z>0?1:.75);s.connect(g);g.connect(out);s.start()}
+// 挥空：只有风声，由轻到重再散掉，不像打到球
+function whoosh(){if(!ac)return;const s=noise(.24),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;f.type='bandpass';f.Q.value=1.4;f.frequency.setValueAtTime(420,t);f.frequency.linearRampToValueAtTime(1100,t+.1);f.frequency.linearRampToValueAtTime(500,t+.24);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.1);g.gain.linearRampToValueAtTime(0,t+.24);s.connect(f);f.connect(g);g.connect(out);s.start()}
 function tone(a,b,len,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(out);g.connect(verb);o.start();o.stop(t+len)}
 // 上一声的余响让开，连续杀球不会越叠越响；from 是从录音的第几秒开始放
 function smashStop(sec=.02){if(!smashing)return;smashing.g.gain.setTargetAtTime(0,ac.currentTime,sec);smashing.s.stop(ac.currentTime+sec*7);smashing=null}

@@ -27,12 +27,12 @@ const serveX=()=>-court*(1.3-clamp(aim,-1,1)*court*.95); // 按左右方向在�
 const inServe=t=>t.x*(t.z>0?court:-court)>=-.03&&Math.abs(t.z)>=SHORT-.03; // 只看发球区，边线和底线另判
 const SY=2.45,JV=3.1; // 站立击球高度、起跳初速
 let manual=true;const dir={x:0,z:0};
-function land(){if(tut){phase='point';wait=.7;server=1;burst(300,.06,.35);if(ball.by==='op')say('没打到','再来一次');return}
+function land(){if(tut){phase='point';wait=.7;server=1;landSound();if(ball.by==='op')say('没打到','再来一次');return}
   const t=ball.tr,mineHit=ball.by==='me',sv=rally===1&&!drill,inn=!t.hit&&(!sv||inServe(t))&&Math.abs(t.x)<=W+.03&&Math.abs(t.z)<=L+.03&&(mineHit?t.z<0:t.z>0);
-  const w=(inn?mineHit:!mineHit)?0:1;burst(300,.06,.35);if(!auto){stat.rally=Math.max(stat.rally,rally)}
+  const w=(inn?mineHit:!mineHit)?0:1;landSound();if(!auto){stat.rally=Math.max(stat.rally,rally)}
   phase='point';wait=drill?.9:1.5;server=drill?1:w;if(!drill)score[w]++;setCourt();
-  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='slice'?'劈吊得分！':ball.kind==='push'?'推球得分！':ball.kind==='net'?'放网得分！':'得分'):sv?'对手发球失误':t.hit?'对手下网':'对手出界')}
-  else{cheer(.16);say(sv&&mineHit?'发球失误':t.hit?'下网':mineHit?'出界':'丢分')}
+  if(w===0){cheer(ball.kind==='smash'?.6:.35);if(mineHit&&inn&&ball.kind==='smash'){slow=.45;slowK=.35}say(inn?(ball.kind==='smash'?'杀球得分！':ball.kind==='slice'?'劈吊得分！':ball.kind==='push'?'推球得分！':ball.kind==='net'?'放网得分！':'得分'):sv?'对手发球失误':t.hit?'对手打下网了':'对手打出界了',me.kind==='whiff'&&me.sw<1.2?'你没碰到球':'')}
+  else{cheer(.16);say(sv&&mineHit?'你发球失误':!mineHit?'没接到':t.hit?'你打下网了':'你打出界了')}
   hud();const[a,b]=score,m=Math.max(a,b);if(!drill&&m>=11&&(Math.abs(a-b)>=2||m>=15))phase='over'}
 function next(){if(tut&&!onward())return;rally=0;op.plan=null;me.plan=null;ball.by='';if(server===0){phase='serveMe';wait=.35}else{phase='serveOp';wait=tut?2:1.1}}
 function serveOp(){phase='rally';rally=0;const p=V(op.x-.15,1.05,op.z+.55);ball.p.copy(p);op.c.copy(p);op.sw=0;op.act=Object.assign(op.act||{},{type:'serve',c:p.clone(),t:0,J:0,ux:0,uz:1});ball.kind='lift';trailPow=.3;const bad=!drill&&Math.random()<LV[lv].err*.6,x=court*(bad?rnd(2.9,3.2):rnd(.4,2.2));

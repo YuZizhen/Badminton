@@ -34,7 +34,11 @@ function rigServeHand(geo,material,parent){
 }
 function loadPlayer(parent){
   const [palette,data]=window.playerMeshes,parts={},materials={};
-  function unpack(s,T){return new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)}
+  function unpack(s,T){ // ~ 开头的由 models/pack.py 打包过：每个轴分开，只记和上一个顶点的差
+    const zip=s[0]==='~',b=Uint8Array.from(atob(zip?s.slice(1):s),c=>c.charCodeAt(0));if(!zip)return new T(b.buffer);
+    const two=T.BYTES_PER_ELEMENT===2,n=two?b.length/2:b.length,rows=n/3,out=new T(n);
+    for(let k=0;k<3;k++)for(let r=0,i=k*rows,v=0;r<rows;r++,i++){if(two){const z=b[i]|b[i+n]<<8;v+=z>>1^-(z&1)}else v+=b[i];out[r*3+k]=v}
+    return out}
   for(const [part,key,xyz,norm,tint,idx,bpos,bnorm] of data.filter(d=>d[0]!=='grip').concat(handMesh.parts,handLeft.parts)){
     const group=parts[part]??=new THREE.Group();
     const geo=new THREE.BufferGeometry(),pos=Float32Array.from(unpack(xyz,Int16Array),v=>v/40000);
